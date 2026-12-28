@@ -11,12 +11,14 @@ interface Database {
   messages: DbMessage[];
   reactions: DbReaction[];
   stories: DbStory[];
+  gifts: DbGift[];
   transactions: DbTransaction[];
   nextUserId: number;
   nextChatId: number;
   nextMessageId: number;
   nextReactionId: number;
   nextStoryId: number;
+  nextGiftId: number;
   nextTransactionId: number;
 }
 
@@ -78,15 +80,27 @@ export interface DbStory {
   expires_at: string;
 }
 
+export interface DbGift {
+  id: number;
+  fromUserId: number;
+  toUserId: number;
+  giftId: string;
+  giftName: string;
+  giftImage: string;
+  createdAt: string;
+}
+
 function loadDb(): Database {
   if (fs.existsSync(DB_FILE)) {
     try {
       const data = JSON.parse(fs.readFileSync(DB_FILE, 'utf-8'));
       data.reactions = data.reactions || [];
       data.stories = data.stories || [];
+      data.gifts = data.gifts || [];
       data.transactions = data.transactions || [];
       data.nextReactionId = data.nextReactionId || 1;
       data.nextStoryId = data.nextStoryId || 1;
+      data.nextGiftId = data.nextGiftId || 1;
       data.nextTransactionId = data.nextTransactionId || 1;
       for (const u of data.users || []) {
         if (u.premium_until === undefined) u.premium_until = null;
@@ -112,12 +126,14 @@ function loadDb(): Database {
     messages: [],
     reactions: [],
     stories: [],
+    gifts: [],
     transactions: [],
     nextUserId: 1,
     nextChatId: 1,
     nextMessageId: 1,
     nextReactionId: 1,
     nextStoryId: 1,
+    nextGiftId: 1,
     nextTransactionId: 1,
   };
 }
@@ -341,6 +357,7 @@ export const purchaseGift = (
   toUserId: number,
   giftId: string,
   giftName: string,
+  giftImage: string,
   cost: number
 ): { fromUser: DbUser; toUser: DbUser; transaction: DbTransaction } => {
   const fromUser = db.users.find((u) => u.id === fromUserId);
@@ -350,6 +367,16 @@ export const purchaseGift = (
 
   fromUser.stars_balance -= cost;
   toUser.stars_balance += Math.floor(cost * 0.5);
+
+  db.gifts.push({
+    id: db.nextGiftId++,
+    fromUserId,
+    toUserId,
+    giftId,
+    giftName,
+    giftImage,
+    createdAt: new Date().toISOString(),
+  });
 
   const tx = addTransaction(
     fromUserId,
@@ -363,6 +390,11 @@ export const purchaseGift = (
   save();
   return { fromUser, toUser, transaction: tx };
 };
+
+export const getUserGifts = (userId: number): DbGift[] =>
+  db.gifts
+    .filter((g) => g.toUserId === userId)
+    .sort((a, b) => b.id - a.id);
 
 export const getUserTransactions = (userId: number): DbTransaction[] =>
   db.transactions

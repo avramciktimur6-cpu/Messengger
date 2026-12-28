@@ -1,6 +1,6 @@
 import { Router, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
-import { searchUsers, toPublicUser, getUserById, updateUserProfile } from '../db';
+import { searchUsers, toPublicUser, getUserById, updateUserProfile, getUserGifts } from '../db';
 
 const router = Router();
 const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-change-me';
@@ -42,6 +42,23 @@ router.get('/:id', auth, (req: Request, res: Response) => {
   const user = getUserById(parseInt(req.params.id));
   if (!user) return res.status(404).json({ error: 'User not found' });
   res.json(toPublicUser(user));
+});
+
+router.get('/:id/gifts', auth, (req: Request, res: Response) => {
+  const user = getUserById(parseInt(req.params.id));
+  if (!user) return res.status(404).json({ error: 'User not found' });
+  const gifts = getUserGifts(user.id).map((g) => {
+    const from = getUserById(g.fromUserId);
+    return {
+      id: g.id,
+      fromUser: from ? toPublicUser(from) : null,
+      giftId: g.giftId,
+      giftName: g.giftName,
+      giftImage: g.giftImage,
+      createdAt: g.createdAt,
+    };
+  });
+  res.json(gifts);
 });
 
 export default router;

@@ -81,7 +81,7 @@ router.post('/premium', auth, (req: Request, res: Response) => {
 });
 
 router.post('/gift', auth, (req: Request, res: Response) => {
-  const { toUserId, giftId, giftName, cost } = req.body;
+  const { toUserId, giftId, giftName, giftImage, cost } = req.body;
   if (!toUserId || !giftId || !giftName || !cost || cost <= 0) {
     return res.status(400).json({ error: 'Invalid gift data' });
   }
@@ -91,6 +91,7 @@ router.post('/gift', auth, (req: Request, res: Response) => {
       toUserId,
       giftId,
       giftName,
+      giftImage || '🎁',
       cost
     );
     res.json({

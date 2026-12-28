@@ -92,3 +92,12 @@ export interface Transaction {
   description: string;
   createdAt: string;
 }
+
+export interface Gift {
+  id: number;
+  fromUser: User | null;
+  giftId: string;
+  giftName: string;
+  giftImage: string;
+  createdAt: string;
+}

@@ -68,6 +68,7 @@ export default function NftGiftsPage() {
         toUserId: recipientId,
         giftId: selectedGift.id,
         giftName: selectedGift.name,
+        giftImage: selectedGift.image,
         cost: selectedGift.price,
       });
       setSuccess(`Подарок «${selectedGift.name}» отправлен!`);
