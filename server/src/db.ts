@@ -9,9 +9,11 @@ interface Database {
   chats: DbChat[];
   chatMembers: { chatId: number; userId: number; joinedAt: string }[];
   messages: DbMessage[];
+  transactions: DbTransaction[];
   nextUserId: number;
   nextChatId: number;
   nextMessageId: number;
+  nextTransactionId: number;
 }
 
 export interface DbUser {
@@ -22,7 +24,18 @@ export interface DbUser {
   avatar: string | null;
   bio: string | null;
   is_premium: boolean;
+  stars_balance: number;
   created_at: string;
+}
+
+export interface DbTransaction {
+  id: number;
+  userId: number;
+  type: 'purchase' | 'send' | 'receive' | 'premium' | 'gift';
+  amount: number;
+  counterpartyId?: number;
+  description: string;
+  createdAt: string;
 }
 
 export interface DbChat {
@@ -51,9 +64,11 @@ function loadDb(): Database {
     chats: [],
     chatMembers: [],
     messages: [],
+    transactions: [],
     nextUserId: 1,
     nextChatId: 1,
     nextMessageId: 1,
+    nextTransactionId: 1,
   };
 }
 
@@ -73,6 +88,7 @@ export const createUser = (username: string, password: string, displayName: stri
     avatar: null,
     bio: null,
     is_premium: false,
+    stars_balance: 100,
     created_at: new Date().toISOString(),
   };
   db.users.push(user);
@@ -101,6 +117,7 @@ export const toPublicUser = (user: DbUser) => ({
   avatar: user.avatar,
   bio: user.bio,
   isPremium: user.is_premium,
+  starsBalance: user.stars_balance,
   createdAt: user.created_at,
 });
 
@@ -184,3 +201,105 @@ export const getLastMessage = (chatId: number): DbMessage | undefined =>
   db.messages
     .filter((m) => m.chat_id === chatId)
     .sort((a, b) => b.id - a.id)[0];
+
+function addTransaction(
+  userId: number,
+  type: DbTransaction['type'],
+  amount: number,
+  description: string,
+  counterpartyId?: number
+): DbTransaction {
+  const tx: DbTransaction = {
+    id: db.nextTransactionId++,
+    userId,
+    type,
+    amount,
+    counterpartyId,
+    description,
+    createdAt: new Date().toISOString(),
+  };
+  db.transactions.push(tx);
+  return tx;
+}
+
+export const buyStars = (userId: number, amount: number): { user: DbUser; transaction: DbTransaction } => {
+  const user = db.users.find((u) => u.id === userId);
+  if (!user) throw new Error('User not found');
+  user.stars_balance += amount;
+  const tx = addTransaction(userId, 'purchase', amount, `Пополнение баланса: +${amount} ⭐`);
+  save();
+  return { user, transaction: tx };
+};
+
+export const sendStars = (
+  fromUserId: number,
+  toUserId: number,
+  amount: number
+): { fromUser: DbUser; toUser: DbUser; transaction: DbTransaction } => {
+  const fromUser = db.users.find((u) => u.id === fromUserId);
+  const toUser = db.users.find((u) => u.id === toUserId);
+  if (!fromUser || !toUser) throw new Error('User not found');
+  if (fromUser.stars_balance < amount) throw new Error('Недостаточно звёзд');
+
+  fromUser.stars_balance -= amount;
+  toUser.stars_balance += amount;
+
+  const tx = addTransaction(
+    fromUserId,
+    'send',
+    -amount,
+    `Подарок ${toUser.display_name}: -${amount} ⭐`,
+    toUserId
+  );
+  addTransaction(toUserId, 'receive', amount, `Подарок от ${fromUser.display_name}: +${amount} ⭐`, fromUserId);
+
+  save();
+  return { fromUser, toUser, transaction: tx };
+};
+
+export const purchasePremium = (userId: number, cost: number): { user: DbUser; transaction: DbTransaction } => {
+  const user = db.users.find((u) => u.id === userId);
+  if (!user) throw new Error('User not found');
+  if (user.stars_balance < cost) throw new Error('Недостаточно звёзд');
+  if (user.is_premium) throw new Error('Premium уже активен');
+
+  user.stars_balance -= cost;
+  user.is_premium = true;
+  const tx = addTransaction(userId, 'premium', -cost, 'Подписка Messenger Premium');
+  save();
+  return { user, transaction: tx };
+};
+
+export const purchaseGift = (
+  fromUserId: number,
+  toUserId: number,
+  giftId: string,
+  giftName: string,
+  cost: number
+): { fromUser: DbUser; toUser: DbUser; transaction: DbTransaction } => {
+  const fromUser = db.users.find((u) => u.id === fromUserId);
+  const toUser = db.users.find((u) => u.id === toUserId);
+  if (!fromUser || !toUser) throw new Error('User not found');
+  if (fromUser.stars_balance < cost) throw new Error('Недостаточно звёзд');
+
+  fromUser.stars_balance -= cost;
+  toUser.stars_balance += Math.floor(cost * 0.5);
+
+  const tx = addTransaction(
+    fromUserId,
+    'gift',
+    -cost,
+    `NFT-подарок «${giftName}» для ${toUser.display_name}`,
+    toUserId
+  );
+  addTransaction(toUserId, 'receive', Math.floor(cost * 0.5), `NFT-подарок от ${fromUser.display_name}`, fromUserId);
+
+  save();
+  return { fromUser, toUser, transaction: tx };
+};
+
+export const getUserTransactions = (userId: number): DbTransaction[] =>
+  db.transactions
+    .filter((t) => t.userId === userId)
+    .sort((a, b) => b.id - a.id)
+    .slice(0, 50);

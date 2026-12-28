@@ -6,6 +6,7 @@ import ProfilePage from './pages/ProfilePage';
 import SettingsPage from './pages/SettingsPage';
 import PremiumPage from './pages/PremiumPage';
 import NftGiftsPage from './pages/NftGiftsPage';
+import StarsPage from './pages/StarsPage';
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   const { user, loading } = useAuth();
@@ -53,6 +54,14 @@ export default function App() {
         element={
           <ProtectedRoute>
             <NftGiftsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/stars"
+        element={
+          <ProtectedRoute>
+            <StarsPage />
           </ProtectedRoute>
         }
       />

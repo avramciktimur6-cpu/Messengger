@@ -5,6 +5,7 @@ export interface User {
   avatar?: string;
   bio?: string;
   isPremium?: boolean;
+  starsBalance: number;
   createdAt: string;
 }
 
@@ -59,4 +60,14 @@ export interface PremiumFeature {
   title: string;
   description: string;
   icon: string;
+}
+
+export interface Transaction {
+  id: number;
+  userId: number;
+  type: 'purchase' | 'send' | 'receive' | 'premium' | 'gift';
+  amount: number;
+  counterpartyId?: number;
+  description: string;
+  createdAt: string;
 }

@@ -7,6 +7,7 @@ import authRoutes from './routes/auth';
 import chatRoutes from './routes/chats';
 import messageRoutes from './routes/messages';
 import userRoutes from './routes/users';
+import starsRoutes from './routes/stars';
 import { isChatMember, getUserChatIds } from './db';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-change-me';
@@ -30,6 +31,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/chats', chatRoutes);
 app.use('/api/chats', messageRoutes);
 app.use('/api/users', userRoutes);
+app.use('/api/stars', starsRoutes);
 
 app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
 
