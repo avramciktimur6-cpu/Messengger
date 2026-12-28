@@ -6,6 +6,8 @@ import {
   isChatMember,
   getUserById,
   toPublicUser,
+  toggleReaction,
+  getMessageReactions,
 } from '../db';
 
 const router = Router();
@@ -23,6 +25,21 @@ const auth = (req: Request, res: Response, next: Function) => {
   }
 };
 
+const serializeMessage = (msg: any) => {
+  const sender = getUserById(msg.sender_id);
+  return {
+    id: msg.id,
+    chatId: msg.chat_id,
+    senderId: msg.sender_id,
+    sender: sender ? toPublicUser(sender) : null,
+    content: msg.content,
+    type: msg.type || 'text',
+    duration: msg.duration ?? null,
+    reactions: getMessageReactions(msg.id),
+    createdAt: msg.created_at,
+  };
+};
+
 router.get('/:chatId/messages', auth, (req: Request, res: Response) => {
   const userId = (req as any).userId;
   const chatId = parseInt(req.params.chatId);
@@ -32,48 +49,44 @@ router.get('/:chatId/messages', auth, (req: Request, res: Response) => {
   }
 
   const messages = getChatMessages(chatId).reverse();
-  const result = messages.map((msg) => {
-    const sender = getUserById(msg.sender_id);
-    return {
-      id: msg.id,
-      chatId: msg.chat_id,
-      senderId: msg.sender_id,
-      sender: sender ? toPublicUser(sender) : null,
-      content: msg.content,
-      createdAt: msg.created_at,
-    };
-  });
-
-  res.json(result);
+  res.json(messages.map(serializeMessage));
 });
 
 router.post('/:chatId/messages', auth, (req: Request, res: Response) => {
   const userId = (req as any).userId;
   const chatId = parseInt(req.params.chatId);
-  const { content } = req.body;
+  const { content, type, duration } = req.body;
 
-  if (!content || !content.trim()) {
+  if (!content && type !== 'voice') {
     return res.status(400).json({ error: 'Message content is required' });
   }
   if (!isChatMember(chatId, userId)) {
     return res.status(403).json({ error: 'Not a chat member' });
   }
 
-  const message = createMessage(chatId, userId, content.trim());
-  const sender = getUserById(userId);
+  const msgType = ['text', 'voice', 'sticker'].includes(type) ? type : 'text';
+  const message = createMessage(chatId, userId, content || '', msgType, duration ?? null);
 
-  const result = {
-    id: message.id,
-    chatId: message.chat_id,
-    senderId: message.sender_id,
-    sender: sender ? toPublicUser(sender) : null,
-    content: message.content,
-    createdAt: message.created_at,
-  };
-
+  const result = serializeMessage(message);
   req.app.get('io').to(`chat:${chatId}`).emit('message:new', result);
 
   res.status(201).json(result);
+});
+
+router.post('/:chatId/messages/:messageId/reactions', auth, (req: Request, res: Response) => {
+  const userId = (req as any).userId;
+  const chatId = parseInt(req.params.chatId);
+  const messageId = parseInt(req.params.messageId);
+  const { emoji } = req.body;
+
+  if (!emoji) return res.status(400).json({ error: 'Emoji is required' });
+  if (!isChatMember(chatId, userId)) {
+    return res.status(403).json({ error: 'Not a chat member' });
+  }
+
+  const reactions = toggleReaction(messageId, userId, emoji);
+  req.app.get('io').to(`chat:${chatId}`).emit('message:reactions', { messageId, reactions });
+  res.json(reactions);
 });
 
 export default router;

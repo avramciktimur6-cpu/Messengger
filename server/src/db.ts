@@ -9,10 +9,14 @@ interface Database {
   chats: DbChat[];
   chatMembers: { chatId: number; userId: number; joinedAt: string }[];
   messages: DbMessage[];
+  reactions: DbReaction[];
+  stories: DbStory[];
   transactions: DbTransaction[];
   nextUserId: number;
   nextChatId: number;
   nextMessageId: number;
+  nextReactionId: number;
+  nextStoryId: number;
   nextTransactionId: number;
 }
 
@@ -24,6 +28,7 @@ export interface DbUser {
   avatar: string | null;
   bio: string | null;
   is_premium: boolean;
+  premium_until: string | null;
   stars_balance: number;
   created_at: string;
 }
@@ -52,22 +57,59 @@ export interface DbMessage {
   chat_id: number;
   sender_id: number;
   content: string;
+  type: 'text' | 'voice' | 'sticker';
+  duration: number | null;
   created_at: string;
+}
+
+export interface DbReaction {
+  id: number;
+  message_id: number;
+  user_id: number;
+  emoji: string;
+}
+
+export interface DbStory {
+  id: number;
+  user_id: number;
+  content: string;
+  media_type: 'text' | 'image';
+  created_at: string;
+  expires_at: string;
 }
 
 function loadDb(): Database {
   if (fs.existsSync(DB_FILE)) {
-    return JSON.parse(fs.readFileSync(DB_FILE, 'utf-8'));
+    const data = JSON.parse(fs.readFileSync(DB_FILE, 'utf-8'));
+    data.reactions = data.reactions || [];
+    data.stories = data.stories || [];
+    data.transactions = data.transactions || [];
+    data.nextReactionId = data.nextReactionId || 1;
+    data.nextStoryId = data.nextStoryId || 1;
+    data.nextTransactionId = data.nextTransactionId || 1;
+    for (const u of data.users || []) {
+      if (u.premium_until === undefined) u.premium_until = null;
+      if (u.stars_balance === undefined) u.stars_balance = 0;
+    }
+    for (const m of data.messages || []) {
+      if (m.type === undefined) m.type = 'text';
+      if (m.duration === undefined) m.duration = null;
+    }
+    return data;
   }
   return {
     users: [],
     chats: [],
     chatMembers: [],
     messages: [],
+    reactions: [],
+    stories: [],
     transactions: [],
     nextUserId: 1,
     nextChatId: 1,
     nextMessageId: 1,
+    nextReactionId: 1,
+    nextStoryId: 1,
     nextTransactionId: 1,
   };
 }
@@ -88,6 +130,7 @@ export const createUser = (username: string, password: string, displayName: stri
     avatar: null,
     bio: null,
     is_premium: false,
+    premium_until: null,
     stars_balance: 100,
     created_at: new Date().toISOString(),
   };
@@ -116,7 +159,10 @@ export const toPublicUser = (user: DbUser) => ({
   displayName: user.display_name,
   avatar: user.avatar,
   bio: user.bio,
-  isPremium: user.is_premium,
+  isPremium:
+    user.is_premium &&
+    (!user.premium_until || new Date(user.premium_until).getTime() > Date.now()),
+  premiumUntil: user.premium_until,
   starsBalance: user.stars_balance,
   createdAt: user.created_at,
 });
@@ -175,12 +221,20 @@ export const getChatMembers = (chatId: number): DbUser[] => {
 export const isChatMember = (chatId: number, userId: number): boolean =>
   db.chatMembers.some((cm) => cm.chatId === chatId && cm.userId === userId);
 
-export const createMessage = (chatId: number, senderId: number, content: string): DbMessage => {
+export const createMessage = (
+  chatId: number,
+  senderId: number,
+  content: string,
+  type: 'text' | 'voice' | 'sticker' = 'text',
+  duration: number | null = null
+): DbMessage => {
   const message: DbMessage = {
     id: db.nextMessageId++,
     chat_id: chatId,
     sender_id: senderId,
     content,
+    type,
+    duration,
     created_at: new Date().toISOString(),
   };
   db.messages.push(message);
@@ -260,12 +314,16 @@ export const sendStars = (
 export const purchasePremium = (userId: number, cost: number): { user: DbUser; transaction: DbTransaction } => {
   const user = db.users.find((u) => u.id === userId);
   if (!user) throw new Error('User not found');
+  const currentlyPremium =
+    user.is_premium &&
+    (!user.premium_until || new Date(user.premium_until).getTime() > Date.now());
+  if (currentlyPremium) throw new Error('Premium уже активен');
   if (user.stars_balance < cost) throw new Error('Недостаточно звёзд');
-  if (user.is_premium) throw new Error('Premium уже активен');
 
   user.stars_balance -= cost;
   user.is_premium = true;
-  const tx = addTransaction(userId, 'premium', -cost, 'Подписка Messenger Premium');
+  user.premium_until = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+  const tx = addTransaction(userId, 'premium', -cost, 'Подписка Messenger Premium (30 дней)');
   save();
   return { user, transaction: tx };
 };
@@ -303,3 +361,75 @@ export const getUserTransactions = (userId: number): DbTransaction[] =>
     .filter((t) => t.userId === userId)
     .sort((a, b) => b.id - a.id)
     .slice(0, 50);
+
+export const toggleReaction = (messageId: number, userId: number, emoji: string): DbReaction[] => {
+  const idx = db.reactions.findIndex(
+    (r) => r.message_id === messageId && r.user_id === userId && r.emoji === emoji
+  );
+  if (idx >= 0) {
+    db.reactions.splice(idx, 1);
+  } else {
+    db.reactions.push({ id: db.nextReactionId++, message_id: messageId, user_id: userId, emoji });
+  }
+  save();
+  return getMessageReactions(messageId);
+};
+
+export const getMessageReactions = (messageId: number): DbReaction[] =>
+  db.reactions.filter((r) => r.message_id === messageId);
+
+export const addChatMember = (chatId: number, userId: number): boolean => {
+  if (isChatMember(chatId, userId)) return false;
+  db.chatMembers.push({ chatId, userId, joinedAt: new Date().toISOString() });
+  save();
+  return true;
+};
+
+export const removeChatMember = (chatId: number, userId: number): boolean => {
+  const idx = db.chatMembers.findIndex((cm) => cm.chatId === chatId && cm.userId === userId);
+  if (idx < 0) return false;
+  db.chatMembers.splice(idx, 1);
+  save();
+  return true;
+};
+
+export const searchMessages = (userId: number, query: string): DbMessage[] => {
+  const chatIds = getUserChatIds(userId);
+  const q = query.toLowerCase();
+  return db.messages
+    .filter((m) => chatIds.includes(m.chat_id) && m.content.toLowerCase().includes(q))
+    .sort((a, b) => b.id - a.id)
+    .slice(0, 50);
+};
+
+export const createStory = (
+  userId: number,
+  content: string,
+  mediaType: 'text' | 'image'
+): DbStory => {
+  const story: DbStory = {
+    id: db.nextStoryId++,
+    user_id: userId,
+    content,
+    media_type: mediaType,
+    created_at: new Date().toISOString(),
+    expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+  };
+  db.stories.push(story);
+  save();
+  return story;
+};
+
+export const getActiveStories = (): DbStory[] => {
+  const now = Date.now();
+  return db.stories
+    .filter((s) => new Date(s.expires_at).getTime() > now)
+    .sort((a, b) => b.id - a.id);
+};
+
+export const getUserStories = (userId: number): DbStory[] => {
+  const now = Date.now();
+  return db.stories
+    .filter((s) => s.user_id === userId && new Date(s.expires_at).getTime() > now)
+    .sort((a, b) => b.id - a.id);
+};

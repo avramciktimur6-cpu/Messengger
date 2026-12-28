@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useState, useEffect, useCallback } from 'react';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import { Chat, Message } from '@messenger/shared';
 import { useAuth } from '../contexts/AuthContext';
 import { api } from '../services/api';
@@ -8,15 +8,21 @@ import ChatList from '../components/ChatList';
 import ChatWindow from '../components/ChatWindow';
 import NewChatModal from '../components/NewChatModal';
 import Sidebar from '../components/Sidebar';
+import StoriesBar from '../components/StoriesBar';
+import CallOverlay from '../components/CallOverlay';
+import MembersModal from '../components/MembersModal';
 
 export default function Messenger() {
   const { user, logout } = useAuth();
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [chats, setChats] = useState<Chat[]>([]);
   const [activeChat, setActiveChat] = useState<Chat | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [showNewChat, setShowNewChat] = useState(false);
   const [showSidebar, setShowSidebar] = useState(false);
+  const [showMembers, setShowMembers] = useState(false);
+  const [callChat, setCallChat] = useState<Chat | null>(null);
 
   const loadChats = async () => {
     const data = await api.get('/chats');
@@ -38,10 +44,28 @@ export default function Messenger() {
       loadChats();
     });
 
+    socket.on('chat:members', ({ chatId, members }: { chatId: number; members: any[] }) => {
+      setChats((prev) =>
+        prev.map((c) => (c.id === chatId ? { ...c, members, memberCount: members.length } : c))
+      );
+      setActiveChat((prev) =>
+        prev && prev.id === chatId ? { ...prev, members, memberCount: members.length } : prev
+      );
+    });
+
+    socket.on('call:incoming', ({ chatId }: { fromUserId: number; chatId: number }) => {
+      const chat = chats.find((c) => c.id === chatId);
+      if (chat && !callChat) {
+        setCallChat(chat);
+      }
+    });
+
     return () => {
       socket.off('message:new');
+      socket.off('chat:members');
+      socket.off('call:incoming');
     };
-  }, [activeChat?.id]);
+  }, [activeChat?.id, chats, callChat]);
 
   useEffect(() => {
     if (activeChat) {
@@ -64,10 +88,14 @@ export default function Messenger() {
     setShowNewChat(false);
   };
 
-  const sendMessage = async (content: string) => {
+  const sendMessage = async (content: string, type: 'text' | 'voice' | 'sticker' = 'text', duration?: number) => {
     if (!activeChat) return;
-    await api.post(`/chats/${activeChat.id}/messages`, { content });
+    await api.post(`/chats/${activeChat.id}/messages`, { content, type, duration });
   };
+
+  const onReactionsUpdate = useCallback((messageId: number, reactions: any[]) => {
+    setMessages((prev) => prev.map((m) => (m.id === messageId ? { ...m, reactions } : m)));
+  }, []);
 
   const getChatDisplayName = (chat: Chat) => {
     if (chat.type === 'saved') return 'Избранное';
@@ -94,6 +122,8 @@ export default function Messenger() {
     return null;
   };
 
+  const getOtherUser = (chat: Chat) => chat.members?.find((m) => m.id !== user?.id);
+
   return (
     <div className="flex h-screen bg-gray-100 dark:bg-gray-950">
       {showSidebar && user && (
@@ -111,14 +141,14 @@ export default function Messenger() {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
               </svg>
             </button>
-            <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center font-bold flex items-center">
+            <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center font-bold relative">
               {user?.avatar ? (
                 <img src={user.avatar} alt="" className="w-full h-full rounded-full object-cover" />
               ) : (
                 user?.displayName?.[0]?.toUpperCase()
               )}
               {user?.isPremium && (
-                <span className="absolute text-yellow-300 text-xs -mt-6 ml-6">★</span>
+                <span className="absolute -top-1 -right-1 text-yellow-300 text-xs">★</span>
               )}
             </div>
             <div>
@@ -129,7 +159,18 @@ export default function Messenger() {
               <div className="text-xs text-white/70">@${user?.username}</div>
             </div>
           </div>
+          <button
+            onClick={() => navigate('/search')}
+            className="p-2 hover:bg-white/20 rounded-full transition"
+            title="Поиск"
+          >
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+          </button>
         </div>
+
+        {user && <StoriesBar currentUserId={user.id} />}
 
         <div className="p-3">
           <button
@@ -165,6 +206,9 @@ export default function Messenger() {
             getDisplayName={() => getChatDisplayName(activeChat)}
             getAvatar={() => getChatAvatar(activeChat)}
             getIcon={() => getChatIcon(activeChat)}
+            onCall={() => setCallChat(activeChat)}
+            onOpenMembers={() => setShowMembers(true)}
+            onReactionsUpdate={onReactionsUpdate}
           />
         ) : (
           <div className="flex-1 flex items-center justify-center text-gray-400 dark:text-gray-600">
@@ -182,6 +226,29 @@ export default function Messenger() {
         <NewChatModal
           onClose={() => setShowNewChat(false)}
           onCreate={handleNewChat}
+        />
+      )}
+
+      {showMembers && activeChat && (
+        <MembersModal
+          chat={activeChat}
+          currentUserId={user?.id || 0}
+          onClose={() => setShowMembers(false)}
+          onMembersUpdate={(members) => {
+            setActiveChat((prev) => (prev ? { ...prev, members, memberCount: members.length } : prev));
+            setChats((prev) =>
+              prev.map((c) => (c.id === activeChat.id ? { ...c, members, memberCount: members.length } : c))
+            );
+          }}
+        />
+      )}
+
+      {callChat && user && (
+        <CallOverlay
+          chatId={callChat.id}
+          chatName={getChatDisplayName(callChat)}
+          otherUserId={getOtherUser(callChat)?.id || 0}
+          onClose={() => setCallChat(null)}
         />
       )}
     </div>

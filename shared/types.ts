@@ -5,6 +5,7 @@ export interface User {
   avatar?: string;
   bio?: string;
   isPremium?: boolean;
+  premiumUntil?: string | null;
   starsBalance?: number;
   createdAt: string;
 }
@@ -27,7 +28,27 @@ export interface Message {
   senderId: number;
   sender?: User;
   content: string;
+  type: 'text' | 'voice' | 'sticker';
+  duration?: number | null;
+  reactions?: Reaction[];
   createdAt: string;
+}
+
+export interface Reaction {
+  id: number;
+  message_id: number;
+  user_id: number;
+  emoji: string;
+}
+
+export interface Story {
+  id: number;
+  userId: number;
+  author?: User;
+  content: string;
+  mediaType: 'text' | 'image';
+  createdAt: string;
+  expiresAt: string;
 }
 
 export interface AuthResponse {

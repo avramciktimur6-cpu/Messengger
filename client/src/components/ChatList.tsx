@@ -23,7 +23,10 @@ export default function ChatList({
     if (!chat.lastMessage) return 'Нет сообщений';
     const isOwn = chat.lastMessage.senderId === currentUserId;
     const senderName = isOwn ? 'Вы' : chat.lastMessage.sender?.displayName || '';
-    return `${senderName ? senderName + ': ' : ''}${chat.lastMessage.content}`;
+    const prefix = senderName ? senderName + ': ' : '';
+    const msg = chat.lastMessage as any;
+    if (msg.type === 'voice') return `${prefix}🎤 Голосовое сообщение`;
+    return `${prefix}${msg.content}`;
   };
 
   const formatTime = (dateStr?: string) => {
