@@ -5,8 +5,7 @@ build/
 .env
 .env.local
 .DS_Store
-*.sqlite
-*.sqlite-journal
+data.json
 coverage/
 .vscode/
 .idea/

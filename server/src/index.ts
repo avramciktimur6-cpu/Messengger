@@ -7,7 +7,7 @@ import authRoutes from './routes/auth';
 import chatRoutes from './routes/chats';
 import messageRoutes from './routes/messages';
 import userRoutes from './routes/users';
-import db, { isChatMember } from './db';
+import { isChatMember, getUserChatIds } from './db';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-change-me';
 const PORT = process.env.PORT || 3001;
@@ -49,11 +49,9 @@ io.on('connection', (socket) => {
   const userId = socket.data.userId as number;
   console.log(`User ${userId} connected`);
 
-  const memberships = db.prepare('SELECT chat_id FROM chat_members WHERE user_id = ?').all(userId) as {
-    chat_id: number;
-  }[];
-  for (const { chat_id } of memberships) {
-    socket.join(`chat:${chat_id}`);
+  const chatIds = getUserChatIds(userId);
+  for (const chatId of chatIds) {
+    socket.join(`chat:${chatId}`);
   }
 
   socket.on('chat:join', (chatId: number) => {

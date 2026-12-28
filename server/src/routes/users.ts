@@ -1,6 +1,6 @@
 import { Router, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
-import db, { toPublicUser, DbUser } from '../db';
+import { searchUsers, toPublicUser } from '../db';
 
 const router = Router();
 const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-change-me';
@@ -18,13 +18,10 @@ const auth = (req: Request, res: Response, next: Function) => {
 };
 
 router.get('/search', auth, (req: Request, res: Response) => {
-  const query = (req.query.username as string || '').trim();
+  const query = ((req.query.username as string) || '').trim();
   if (!query) return res.json([]);
 
-  const users = db
-    .prepare('SELECT * FROM users WHERE username LIKE ? AND id != ? LIMIT 10')
-    .all(`%${query}%`, (req as any).userId) as DbUser[];
-
+  const users = searchUsers(query, (req as any).userId);
   res.json(users.map(toPublicUser));
 });
 

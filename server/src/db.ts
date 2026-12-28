@@ -1,51 +1,18 @@
-import Database from 'better-sqlite3';
+import fs from 'fs';
 import path from 'path';
 import bcrypt from 'bcryptjs';
 
-const db: Database.Database = new Database(path.join(__dirname, '../data.db'));
+const DB_FILE = path.join(__dirname, '../data.json');
 
-db.exec(`
-  CREATE TABLE IF NOT EXISTS users (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    username TEXT UNIQUE NOT NULL,
-    password_hash TEXT NOT NULL,
-    display_name TEXT NOT NULL,
-    avatar TEXT,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-  );
-
-  CREATE TABLE IF NOT EXISTS chats (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    type TEXT NOT NULL CHECK(type IN ('private', 'group', 'channel')),
-    name TEXT,
-    avatar TEXT,
-    created_by INTEGER NOT NULL,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (created_by) REFERENCES users(id)
-  );
-
-  CREATE TABLE IF NOT EXISTS chat_members (
-    chat_id INTEGER NOT NULL,
-    user_id INTEGER NOT NULL,
-    joined_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (chat_id, user_id),
-    FOREIGN KEY (chat_id) REFERENCES chats(id),
-    FOREIGN KEY (user_id) REFERENCES users(id)
-  );
-
-  CREATE TABLE IF NOT EXISTS messages (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    chat_id INTEGER NOT NULL,
-    sender_id INTEGER NOT NULL,
-    content TEXT NOT NULL,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (chat_id) REFERENCES chats(id),
-    FOREIGN KEY (sender_id) REFERENCES users(id)
-  );
-
-  CREATE INDEX IF NOT EXISTS idx_messages_chat ON messages(chat_id);
-  CREATE INDEX IF NOT EXISTS idx_chat_members_user ON chat_members(user_id);
-`);
+interface Database {
+  users: DbUser[];
+  chats: DbChat[];
+  chatMembers: { chatId: number; userId: number; joinedAt: string }[];
+  messages: DbMessage[];
+  nextUserId: number;
+  nextChatId: number;
+  nextMessageId: number;
+}
 
 export interface DbUser {
   id: number;
@@ -73,19 +40,52 @@ export interface DbMessage {
   created_at: string;
 }
 
+function loadDb(): Database {
+  if (fs.existsSync(DB_FILE)) {
+    return JSON.parse(fs.readFileSync(DB_FILE, 'utf-8'));
+  }
+  return {
+    users: [],
+    chats: [],
+    chatMembers: [],
+    messages: [],
+    nextUserId: 1,
+    nextChatId: 1,
+    nextMessageId: 1,
+  };
+}
+
+let db = loadDb();
+
+function save() {
+  fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2));
+}
+
 export const createUser = (username: string, password: string, displayName: string): DbUser => {
   const passwordHash = bcrypt.hashSync(password, 10);
-  const result = db
-    .prepare('INSERT INTO users (username, password_hash, display_name) VALUES (?, ?, ?)')
-    .run(username, passwordHash, displayName);
-  return getUserById(result.lastInsertRowid as number)!;
+  const user: DbUser = {
+    id: db.nextUserId++,
+    username,
+    password_hash: passwordHash,
+    display_name: displayName,
+    avatar: null,
+    created_at: new Date().toISOString(),
+  };
+  db.users.push(user);
+  save();
+  return user;
 };
 
 export const getUserById = (id: number): DbUser | undefined =>
-  db.prepare('SELECT * FROM users WHERE id = ?').get(id) as DbUser | undefined;
+  db.users.find((u) => u.id === id);
 
 export const getUserByUsername = (username: string): DbUser | undefined =>
-  db.prepare('SELECT * FROM users WHERE username = ?').get(username) as DbUser | undefined;
+  db.users.find((u) => u.username === username);
+
+export const searchUsers = (query: string, excludeId: number): DbUser[] =>
+  db.users
+    .filter((u) => u.id !== excludeId && u.username.toLowerCase().includes(query.toLowerCase()))
+    .slice(0, 10);
 
 export const verifyPassword = (user: DbUser, password: string): boolean =>
   bcrypt.compareSync(password, user.password_hash);
@@ -104,67 +104,64 @@ export const createChat = (
   createdBy: number,
   memberIds: number[]
 ): DbChat => {
-  const result = db
-    .prepare('INSERT INTO chats (type, name, created_by) VALUES (?, ?, ?)')
-    .run(type, name, createdBy);
-  const chatId = result.lastInsertRowid as number;
-
-  const insertMember = db.prepare('INSERT INTO chat_members (chat_id, user_id) VALUES (?, ?)');
+  const chat: DbChat = {
+    id: db.nextChatId++,
+    type,
+    name,
+    avatar: null,
+    created_by: createdBy,
+    created_at: new Date().toISOString(),
+  };
+  db.chats.push(chat);
   for (const userId of memberIds) {
-    insertMember.run(chatId, userId);
+    db.chatMembers.push({ chatId: chat.id, userId, joinedAt: new Date().toISOString() });
   }
-
-  return getChatById(chatId)!;
+  save();
+  return chat;
 };
 
 export const getChatById = (id: number): DbChat | undefined =>
-  db.prepare('SELECT * FROM chats WHERE id = ?').get(id) as DbChat | undefined;
+  db.chats.find((c) => c.id === id);
 
-export const getUserChats = (userId: number): DbChat[] =>
-  db
-    .prepare(
-      `SELECT c.* FROM chats c
-       JOIN chat_members cm ON c.id = cm.chat_id
-       WHERE cm.user_id = ?
-       ORDER BY c.created_at DESC`
-    )
-    .all(userId) as DbChat[];
-
-export const getChatMembers = (chatId: number): DbUser[] =>
-  db
-    .prepare(
-      `SELECT u.* FROM users u
-       JOIN chat_members cm ON u.id = cm.user_id
-       WHERE cm.chat_id = ?`
-    )
-    .all(chatId) as DbUser[];
-
-export const isChatMember = (chatId: number, userId: number): boolean => {
-  const result = db
-    .prepare('SELECT 1 FROM chat_members WHERE chat_id = ? AND user_id = ?')
-    .get(chatId, userId);
-  return !!result;
+export const getUserChats = (userId: number): DbChat[] => {
+  const chatIds = db.chatMembers.filter((cm) => cm.userId === userId).map((cm) => cm.chatId);
+  return db.chats.filter((c) => chatIds.includes(c.id));
 };
 
+export const getUserChatIds = (userId: number): number[] =>
+  db.chatMembers.filter((cm) => cm.userId === userId).map((cm) => cm.chatId);
+
+export const getChatMembers = (chatId: number): DbUser[] => {
+  const userIds = db.chatMembers.filter((cm) => cm.chatId === chatId).map((cm) => cm.userId);
+  return db.users.filter((u) => userIds.includes(u.id));
+};
+
+export const isChatMember = (chatId: number, userId: number): boolean =>
+  db.chatMembers.some((cm) => cm.chatId === chatId && cm.userId === userId);
+
 export const createMessage = (chatId: number, senderId: number, content: string): DbMessage => {
-  const result = db
-    .prepare('INSERT INTO messages (chat_id, sender_id, content) VALUES (?, ?, ?)')
-    .run(chatId, senderId, content);
-  return getMessageById(result.lastInsertRowid as number)!;
+  const message: DbMessage = {
+    id: db.nextMessageId++,
+    chat_id: chatId,
+    sender_id: senderId,
+    content,
+    created_at: new Date().toISOString(),
+  };
+  db.messages.push(message);
+  save();
+  return message;
 };
 
 export const getMessageById = (id: number): DbMessage | undefined =>
-  db.prepare('SELECT * FROM messages WHERE id = ?').get(id) as DbMessage | undefined;
+  db.messages.find((m) => m.id === id);
 
 export const getChatMessages = (chatId: number, limit = 100): DbMessage[] =>
-  db
-    .prepare('SELECT * FROM messages WHERE chat_id = ? ORDER BY id DESC LIMIT ?')
-    .all(chatId, limit) as DbMessage[];
+  db.messages
+    .filter((m) => m.chat_id === chatId)
+    .sort((a, b) => b.id - a.id)
+    .slice(0, limit);
 
 export const getLastMessage = (chatId: number): DbMessage | undefined =>
-  db.prepare('SELECT * FROM messages WHERE chat_id = ? ORDER BY id DESC LIMIT 1').get(chatId) as
-    | DbMessage
-    | undefined;
-
-export default db;
-export { db };
+  db.messages
+    .filter((m) => m.chat_id === chatId)
+    .sort((a, b) => b.id - a.id)[0];
