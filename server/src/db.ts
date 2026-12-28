@@ -32,6 +32,8 @@ export interface DbUser {
   is_premium: boolean;
   premium_until: string | null;
   stars_balance: number;
+  is_bot: boolean;
+  birth_date: string | null;
   created_at: string;
 }
 
@@ -105,6 +107,8 @@ function loadDb(): Database {
       for (const u of data.users || []) {
         if (u.premium_until === undefined) u.premium_until = null;
         if (u.stars_balance === undefined) u.stars_balance = 0;
+        if (u.is_bot === undefined) u.is_bot = false;
+        if (u.birth_date === undefined) u.birth_date = null;
       }
       for (const m of data.messages || []) {
         if (m.type === undefined) m.type = 'text';
@@ -156,6 +160,8 @@ export const createUser = (username: string, password: string, displayName: stri
     is_premium: false,
     premium_until: null,
     stars_balance: 100,
+    is_bot: false,
+    birth_date: null,
     created_at: new Date().toISOString(),
   };
   db.users.push(user);
@@ -171,7 +177,7 @@ export const getUserByUsername = (username: string): DbUser | undefined =>
 
 export const searchUsers = (query: string, excludeId: number): DbUser[] =>
   db.users
-    .filter((u) => u.id !== excludeId && u.username.toLowerCase().includes(query.toLowerCase()))
+    .filter((u) => u.id !== excludeId && !u.is_bot && u.username.toLowerCase().includes(query.toLowerCase()))
     .slice(0, 10);
 
 export const verifyPassword = (user: DbUser, password: string): boolean =>
@@ -188,18 +194,21 @@ export const toPublicUser = (user: DbUser) => ({
     (!user.premium_until || new Date(user.premium_until).getTime() > Date.now()),
   premiumUntil: user.premium_until,
   starsBalance: user.stars_balance,
+  isBot: user.is_bot,
+  birthDate: user.birth_date,
   createdAt: user.created_at,
 });
 
 export const updateUserProfile = (
   userId: number,
-  updates: { displayName?: string; bio?: string; avatar?: string }
+  updates: { displayName?: string; bio?: string; avatar?: string; birthDate?: string | null }
 ): DbUser | undefined => {
   const user = db.users.find((u) => u.id === userId);
   if (!user) return undefined;
   if (updates.displayName !== undefined) user.display_name = updates.displayName;
   if (updates.bio !== undefined) user.bio = updates.bio;
   if (updates.avatar !== undefined) user.avatar = updates.avatar;
+  if (updates.birthDate !== undefined) user.birth_date = updates.birthDate;
   save();
   return user;
 };
@@ -472,4 +481,85 @@ export const getUserStories = (userId: number): DbStory[] => {
   return db.stories
     .filter((s) => s.user_id === userId && new Date(s.expires_at).getTime() > now)
     .sort((a, b) => b.id - a.id);
+};
+
+export const ensureBot = (): DbUser => {
+  let bot = getUserByUsername('messenger_bot');
+  if (!bot) {
+    bot = {
+      id: db.nextUserId++,
+      username: 'messenger_bot',
+      password_hash: bcrypt.hashSync(Math.random().toString(36), 10),
+      display_name: 'Messenger Bot',
+      avatar: null,
+      bio: 'Официальный бот Messenger. Команды: /start, /stars, /free, /premium',
+      is_premium: false,
+      premium_until: null,
+      stars_balance: 0,
+      is_bot: true,
+      birth_date: null,
+      created_at: new Date().toISOString(),
+    };
+    db.users.push(bot);
+    save();
+  } else if (!bot.is_bot) {
+    bot.is_bot = true;
+    save();
+  }
+  return bot;
+};
+
+export const getBotByUsername = (username: string): DbUser | undefined => {
+  const user = getUserByUsername(username);
+  return user && user.is_bot ? user : undefined;
+};
+
+export const findOrCreatePrivateChat = (userId: number, otherId: number): DbChat => {
+  const existing = db.chats.find((c) => {
+    if (c.type !== 'private') return false;
+    const memberIds = getChatMembers(c.id).map((m) => m.id);
+    return memberIds.includes(userId) && memberIds.includes(otherId);
+  });
+  if (existing) return existing;
+  return createChat('private', null, userId, [userId, otherId]);
+};
+
+export const handleBotCommand = (bot: DbUser, userId: number, chatId: number, text: string): DbMessage => {
+  const user = getUserById(userId);
+  const cmd = text.trim().split(/\s+/)[0].toLowerCase();
+  let reply: string;
+  switch (cmd) {
+    case '/start':
+      reply =
+        'Привет! Я бот Messenger.\nКоманды:\n/stars — ваш баланс звёзд\n/free — получить звёзды (демо)\n/premium — Premium на 30 дней (демо)';
+      break;
+    case '/stars':
+      reply = user ? `Ваш баланс: ${user.stars_balance} ⭐` : 'Пользователь не найден';
+      break;
+    case '/free': {
+      if (!user) {
+        reply = 'Пользователь не найден';
+        break;
+      }
+      user.stars_balance += 100;
+      addTransaction(userId, 'purchase', 100, 'Бот: демо-звёзды');
+      save();
+      reply = 'Вам начислено 100 ⭐ (демо-режим)!';
+      break;
+    }
+    case '/premium': {
+      if (!user) {
+        reply = 'Пользователь не найден';
+        break;
+      }
+      user.is_premium = true;
+      user.premium_until = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+      save();
+      reply = 'Premium активирован на 30 дней (демо-режим)!';
+      break;
+    }
+    default:
+      reply = 'Неизвестная команда. Введите /start для списка команд.';
+  }
+  return createMessage(chatId, bot.id, reply, 'text');
 };

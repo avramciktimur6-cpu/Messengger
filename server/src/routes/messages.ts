@@ -8,6 +8,8 @@ import {
   toPublicUser,
   toggleReaction,
   getMessageReactions,
+  getChatMembers,
+  handleBotCommand,
 } from '../db';
 
 const router = Router();
@@ -69,6 +71,14 @@ router.post('/:chatId/messages', auth, (req: Request, res: Response) => {
 
   const result = serializeMessage(message);
   req.app.get('io').to(`chat:${chatId}`).emit('message:new', result);
+
+  if (msgType === 'text' && content.trim().startsWith('/')) {
+    const bot = getChatMembers(chatId).find((m) => m.is_bot);
+    if (bot) {
+      const reply = handleBotCommand(bot, userId, chatId, content);
+      req.app.get('io').to(`chat:${chatId}`).emit('message:new', serializeMessage(reply));
+    }
+  }
 
   res.status(201).json(result);
 });

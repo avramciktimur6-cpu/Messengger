@@ -8,6 +8,7 @@ import PremiumPage from './pages/PremiumPage';
 import NftGiftsPage from './pages/NftGiftsPage';
 import StarsPage from './pages/StarsPage';
 import SearchPage from './pages/SearchPage';
+import BotPage from './pages/BotPage';
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   const { user, loading } = useAuth();
@@ -71,6 +72,14 @@ export default function App() {
         element={
           <ProtectedRoute>
             <SearchPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/bot/:username"
+        element={
+          <ProtectedRoute>
+            <BotPage />
           </ProtectedRoute>
         }
       />

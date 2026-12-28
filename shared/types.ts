@@ -7,6 +7,8 @@ export interface User {
   isPremium?: boolean;
   premiumUntil?: string | null;
   starsBalance?: number;
+  isBot?: boolean;
+  birthDate?: string | null;
   createdAt: string;
 }
 

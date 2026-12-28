@@ -32,8 +32,8 @@ router.get('/me', auth, (req: Request, res: Response) => {
 });
 
 router.patch('/me', auth, (req: Request, res: Response) => {
-  const { displayName, bio, avatar } = req.body;
-  const user = updateUserProfile((req as any).userId, { displayName, bio, avatar });
+  const { displayName, bio, avatar, birthDate } = req.body;
+  const user = updateUserProfile((req as any).userId, { displayName, bio, avatar, birthDate });
   if (!user) return res.status(404).json({ error: 'User not found' });
   res.json(toPublicUser(user));
 });

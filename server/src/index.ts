@@ -11,7 +11,8 @@ import userRoutes from './routes/users';
 import starsRoutes from './routes/stars';
 import storyRoutes from './routes/stories';
 import searchRoutes from './routes/search';
-import { isChatMember, getUserChatIds } from './db';
+import botRoutes from './routes/bot';
+import { isChatMember, getUserChatIds, ensureBot } from './db';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-change-me';
 const PORT = process.env.PORT || 3001;
@@ -38,6 +39,7 @@ app.use('/api/users', userRoutes);
 app.use('/api/stars', starsRoutes);
 app.use('/api/stories', storyRoutes);
 app.use('/api/search', searchRoutes);
+app.use('/api/bot', botRoutes);
 
 app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
 
@@ -95,6 +97,8 @@ io.on('connection', (socket) => {
     console.log(`User ${userId} disconnected`);
   });
 });
+
+ensureBot();
 
 server.listen(PORT, () => {
   console.log(`Server running on http://localhost:${PORT}`);

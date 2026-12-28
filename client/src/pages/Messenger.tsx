@@ -36,7 +36,6 @@ export default function Messenger() {
   useEffect(() => {
     loadChats();
     const socket = getSocket();
-
     socket.on('message:new', (message: Message) => {
       if (activeChat && message.chatId === activeChat.id) {
         setMessages((prev) => [...prev, message]);
@@ -66,6 +65,14 @@ export default function Messenger() {
       socket.off('call:incoming');
     };
   }, [activeChat?.id, chats, callChat]);
+
+  useEffect(() => {
+    const chatParam = searchParams.get('chat');
+    if (chatParam && chats.length > 0 && activeChat?.id !== Number(chatParam)) {
+      const found = chats.find((c) => c.id === Number(chatParam));
+      if (found) setActiveChat(found);
+    }
+  }, [chats, searchParams]);
 
   useEffect(() => {
     if (activeChat) {
