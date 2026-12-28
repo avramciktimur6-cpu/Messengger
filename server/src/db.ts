@@ -80,22 +80,30 @@ export interface DbStory {
 
 function loadDb(): Database {
   if (fs.existsSync(DB_FILE)) {
-    const data = JSON.parse(fs.readFileSync(DB_FILE, 'utf-8'));
-    data.reactions = data.reactions || [];
-    data.stories = data.stories || [];
-    data.transactions = data.transactions || [];
-    data.nextReactionId = data.nextReactionId || 1;
-    data.nextStoryId = data.nextStoryId || 1;
-    data.nextTransactionId = data.nextTransactionId || 1;
-    for (const u of data.users || []) {
-      if (u.premium_until === undefined) u.premium_until = null;
-      if (u.stars_balance === undefined) u.stars_balance = 0;
+    try {
+      const data = JSON.parse(fs.readFileSync(DB_FILE, 'utf-8'));
+      data.reactions = data.reactions || [];
+      data.stories = data.stories || [];
+      data.transactions = data.transactions || [];
+      data.nextReactionId = data.nextReactionId || 1;
+      data.nextStoryId = data.nextStoryId || 1;
+      data.nextTransactionId = data.nextTransactionId || 1;
+      for (const u of data.users || []) {
+        if (u.premium_until === undefined) u.premium_until = null;
+        if (u.stars_balance === undefined) u.stars_balance = 0;
+      }
+      for (const m of data.messages || []) {
+        if (m.type === undefined) m.type = 'text';
+        if (m.duration === undefined) m.duration = null;
+      }
+      return data;
+    } catch {
+      const backup = DB_FILE + '.corrupted.bak';
+      try {
+        fs.renameSync(DB_FILE, backup);
+      } catch {}
+      console.warn(`data.json was corrupted, started fresh. Backup saved as ${backup}`);
     }
-    for (const m of data.messages || []) {
-      if (m.type === undefined) m.type = 'text';
-      if (m.duration === undefined) m.duration = null;
-    }
-    return data;
   }
   return {
     users: [],
