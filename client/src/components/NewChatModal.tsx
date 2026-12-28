@@ -3,10 +3,9 @@ import { useState } from 'react';
 interface Props {
   onClose: () => void;
   onCreate: (type: 'private' | 'group' | 'channel', name: string, memberIds: number[]) => Promise<void>;
-  currentUserId: number;
 }
 
-export default function NewChatModal({ onClose, onCreate, currentUserId }: Props) {
+export default function NewChatModal({ onClose, onCreate }: Props) {
   const [type, setType] = useState<'private' | 'group' | 'channel'>('private');
   const [name, setName] = useState('');
   const [username, setUsername] = useState('');

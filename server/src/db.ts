@@ -2,7 +2,7 @@ import Database from 'better-sqlite3';
 import path from 'path';
 import bcrypt from 'bcryptjs';
 
-const db = new Database(path.join(__dirname, '../data.db'));
+const db: Database.Database = new Database(path.join(__dirname, '../data.db'));
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS users (
@@ -158,12 +158,13 @@ export const getMessageById = (id: number): DbMessage | undefined =>
 
 export const getChatMessages = (chatId: number, limit = 100): DbMessage[] =>
   db
-    .prepare('SELECT * FROM messages WHERE chat_id = ? ORDER BY created_at DESC LIMIT ?')
+    .prepare('SELECT * FROM messages WHERE chat_id = ? ORDER BY id DESC LIMIT ?')
     .all(chatId, limit) as DbMessage[];
 
 export const getLastMessage = (chatId: number): DbMessage | undefined =>
-  db.prepare('SELECT * FROM messages WHERE chat_id = ? ORDER BY created_at DESC LIMIT 1').get(chatId) as
+  db.prepare('SELECT * FROM messages WHERE chat_id = ? ORDER BY id DESC LIMIT 1').get(chatId) as
     | DbMessage
     | undefined;
 
 export default db;
+export { db };

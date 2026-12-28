@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Chat, Message, User } from '@messenger/shared';
+import { Chat, Message } from '@messenger/shared';
 import { useAuth } from '../contexts/AuthContext';
 import { api } from '../services/api';
 import { getSocket, disconnectSocket } from '../services/socket';
@@ -13,7 +13,6 @@ export default function Messenger() {
   const [activeChat, setActiveChat] = useState<Chat | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [showNewChat, setShowNewChat] = useState(false);
-  const [users, setUsers] = useState<User[]>([]);
 
   const loadChats = async () => {
     const data = await api.get('/chats');
@@ -151,7 +150,6 @@ export default function Messenger() {
         <NewChatModal
           onClose={() => setShowNewChat(false)}
           onCreate={handleNewChat}
-          currentUserId={user?.id || 0}
         />
       )}
     </div>

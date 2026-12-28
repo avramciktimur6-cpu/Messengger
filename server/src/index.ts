@@ -7,7 +7,7 @@ import authRoutes from './routes/auth';
 import chatRoutes from './routes/chats';
 import messageRoutes from './routes/messages';
 import userRoutes from './routes/users';
-import { getChatMembers } from './db';
+import db, { isChatMember } from './db';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-change-me';
 const PORT = process.env.PORT || 3001;
@@ -28,8 +28,8 @@ app.use(express.json());
 
 app.use('/api/auth', authRoutes);
 app.use('/api/chats', chatRoutes);
+app.use('/api/chats', messageRoutes);
 app.use('/api/users', userRoutes);
-app.use('/api', messageRoutes);
 
 app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
 
@@ -49,16 +49,15 @@ io.on('connection', (socket) => {
   const userId = socket.data.userId as number;
   console.log(`User ${userId} connected`);
 
-  const memberships = require('./db')
-    .default.prepare('SELECT chat_id FROM chat_members WHERE user_id = ?')
-    .all(userId) as { chat_id: number }[];
+  const memberships = db.prepare('SELECT chat_id FROM chat_members WHERE user_id = ?').all(userId) as {
+    chat_id: number;
+  }[];
   for (const { chat_id } of memberships) {
     socket.join(`chat:${chat_id}`);
   }
 
   socket.on('chat:join', (chatId: number) => {
-    const isMember = require('./db').isChatMember(chatId, userId);
-    if (isMember) {
+    if (isChatMember(chatId, userId)) {
       socket.join(`chat:${chatId}`);
       console.log(`User ${userId} joined chat ${chatId}`);
     }
