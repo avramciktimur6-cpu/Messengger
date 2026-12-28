@@ -51,6 +51,17 @@ npm run dev --workspace=client  # Frontend on :5173
 - `GET /api/chats/:id/messages` — Get messages
 - `POST /api/chats/:id/messages` — Send message
 
+## Deployment
+
+The app is a Node.js server (API + WebSocket) with a static React build.
+
+1. Copy `.env.example` to `.env` and set a strong `JWT_SECRET` and `CLIENT_URL`.
+2. Build: `npm run build`
+3. Start in production: `NODE_ENV=production npm start` (server exits if `JWT_SECRET` is not set).
+4. Serve the `client/dist` folder via a static file server or reverse proxy in front of the API.
+
+Any PaaS/VPS that supports Node.js works (Render, Railway, Heroku, a VPS with systemd, etc.).
+
 ## License
 
 MIT

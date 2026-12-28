@@ -17,6 +17,11 @@ import { isChatMember, getUserChatIds, ensureBot, ensureSupport, ensureOwner } f
 const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-change-me';
 const PORT = process.env.PORT || 3001;
 
+if (process.env.NODE_ENV === 'production' && !process.env.JWT_SECRET) {
+  console.error('ERROR: JWT_SECRET environment variable is required in production');
+  process.exit(1);
+}
+
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server, {
