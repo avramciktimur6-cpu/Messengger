@@ -70,18 +70,54 @@ export default function PrivacyPage() {
     );
   }
 
-  const Toggle = ({ value, onChange }: { value: boolean; onChange: () => void }) => (
-    <div
-      onClick={onChange}
-      className={`w-11 h-6 rounded-full transition cursor-pointer shrink-0 ${value ? 'bg-telegram-blue' : 'bg-gray-300'}`}
-    >
-      <div
-        className={`w-5 h-5 bg-white rounded-full shadow transition-transform mt-0.5 ${
-          value ? 'translate-x-5' : 'translate-x-0.5'
-        }`}
-      />
-    </div>
-  );
+  const securityRows = [
+    { icon: '🛡', iconBg: 'bg-gray-500', title: 'Облачный пароль', value: 'Выкл.' },
+    { icon: '⏱', iconBg: 'bg-gray-500', title: 'Автоудаление сообщений', value: 'Выкл.' },
+    { icon: '🔒', iconBg: 'bg-gray-500', title: 'Код-пароль', value: 'Выкл.' },
+    { icon: '🔑', iconBg: 'bg-gray-500', title: 'Ключи доступа', value: '0' },
+    {
+      icon: '✉',
+      iconBg: 'bg-gray-500',
+      title: 'Почта для входа',
+      value: me.email || 'не указана',
+      action: () => navigate('/profile'),
+    },
+    {
+      icon: '✋',
+      iconBg: 'bg-gray-500',
+      title: 'Чёрный список',
+      value: String(me.blacklist?.length || 0),
+      action: () =>
+        document.getElementById('blacklist-section')?.scrollIntoView({ behavior: 'smooth' }),
+    },
+    { icon: '🖥', iconBg: 'bg-gray-500', title: 'Устройства', value: '1' },
+  ];
+
+  const privacyRows = [
+    {
+      title: 'Время захода',
+      value: me.privacy?.showLastSeen === false ? 'Никто' : 'Все',
+      action: () => updatePrivacy({ showLastSeen: me.privacy?.showLastSeen === false }),
+    },
+    { title: 'Фотографии профиля', value: 'Все' },
+    { title: 'Пересылка сообщений', value: 'Никто' },
+    { title: 'Звонки', value: 'Все' },
+    { title: 'Голосовые сообщения', value: 'Все', premium: true },
+    {
+      title: 'Сообщения',
+      value: me.privacy?.whoCanMessage === 'nobody' ? 'Никто' : 'Все',
+      premium: true,
+      action: () =>
+        updatePrivacy({
+          whoCanMessage: me.privacy?.whoCanMessage === 'nobody' ? 'everyone' : 'nobody',
+        }),
+    },
+    { title: 'День рождения', value: 'Контакты' },
+    { title: 'Подарки', value: 'Все' },
+    { title: 'О себе', value: 'Все' },
+    { title: 'Сохранённая музыка', value: 'Все' },
+    { title: 'Приглашения', value: 'Контакты и Premium' },
+  ];
 
   return (
     <div className="min-h-screen bg-gray-100 dark:bg-gray-950">
@@ -105,49 +141,53 @@ export default function PrivacyPage() {
           </div>
         )}
 
-        <div className="bg-white dark:bg-gray-900 rounded-2xl overflow-hidden divide-y divide-gray-100 dark:divide-gray-800 mb-4">
-          <div className="px-4 py-4 flex items-center gap-3">
-            <div className="w-9 h-9 rounded-full bg-sky-500 flex items-center justify-center text-white shrink-0">
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-              </svg>
-            </div>
-            <div className="flex-1">
-              <div className="font-medium text-gray-900 dark:text-white">Кто может писать мне</div>
-              <div className="text-xs text-gray-500 dark:text-gray-400">
-                {me.privacy?.whoCanMessage === 'nobody' ? 'Никто' : 'Все пользователи'}
-              </div>
-            </div>
-            <Toggle
-              value={me.privacy?.whoCanMessage !== 'nobody'}
-              onChange={() =>
-                updatePrivacy({
-                  whoCanMessage: me.privacy?.whoCanMessage === 'nobody' ? 'everyone' : 'nobody',
-                })
-              }
-            />
+        <div className="mb-4">
+          <div className="px-2 pb-1 text-xs font-medium text-telegram-blue">Безопасность</div>
+          <div className="bg-white dark:bg-gray-900 rounded-2xl overflow-hidden divide-y divide-gray-100 dark:divide-gray-800">
+            {securityRows.map((row, i) => (
+              <button
+                key={i}
+                onClick={row.action}
+                className="w-full px-4 py-3 flex items-center gap-3 text-left hover:bg-gray-50 dark:hover:bg-gray-800 transition"
+              >
+                <div
+                  className={`w-9 h-9 rounded-full ${row.iconBg} flex items-center justify-center text-white shrink-0`}
+                >
+                  <span className="text-lg">{row.icon}</span>
+                </div>
+                <span className="flex-1 text-gray-900 dark:text-white">{row.title}</span>
+                <span className="text-telegram-blue shrink-0">{row.value}</span>
+              </button>
+            ))}
           </div>
-
-          <div className="px-4 py-4 flex items-center gap-3">
-            <div className="w-9 h-9 rounded-full bg-gray-400 flex items-center justify-center text-white shrink-0">
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-            </div>
-            <div className="flex-1">
-              <div className="font-medium text-gray-900 dark:text-white">Показывать «был(а) в сети»</div>
-              <div className="text-xs text-gray-500 dark:text-gray-400">
-                {me.privacy?.showLastSeen ? 'Включено' : 'Скрыто'}
-              </div>
-            </div>
-            <Toggle
-              value={me.privacy?.showLastSeen !== false}
-              onChange={() => updatePrivacy({ showLastSeen: me.privacy?.showLastSeen === false })}
-            />
-          </div>
+          <p className="text-xs text-gray-400 dark:text-gray-500 px-2 mt-2">
+            Посмотреть список устройств, на которых ваш аккаунт авторизован в приложении Messenger.
+          </p>
         </div>
 
-        <div className="bg-white dark:bg-gray-900 rounded-2xl overflow-hidden">
+        <div className="mb-4">
+          <div className="px-2 pb-1 text-xs font-medium text-telegram-blue">Конфиденциальность</div>
+          <div className="bg-white dark:bg-gray-900 rounded-2xl overflow-hidden divide-y divide-gray-100 dark:divide-gray-800">
+            {privacyRows.map((row, i) => (
+              <button
+                key={i}
+                onClick={row.action}
+                className="w-full px-4 py-3 flex items-center text-left hover:bg-gray-50 dark:hover:bg-gray-800 transition"
+              >
+                <span className="flex-1 text-gray-900 dark:text-white flex items-center gap-2">
+                  {row.title}
+                  {row.premium && <span className="text-purple-500">★</span>}
+                </span>
+                <span className="text-telegram-blue shrink-0 ml-2">{row.value}</span>
+              </button>
+            ))}
+          </div>
+          <p className="text-xs text-gray-400 dark:text-gray-500 px-2 mt-2">
+            Вы можете выбрать, кому разрешаете приглашать вас в группы и каналы.
+          </p>
+        </div>
+
+        <div id="blacklist-section" className="bg-white dark:bg-gray-900 rounded-2xl overflow-hidden mb-4">
           <div className="px-4 py-3 border-b border-gray-100 dark:border-gray-800">
             <div className="font-medium text-gray-900 dark:text-white">Чёрный список</div>
             <div className="text-xs text-gray-500 dark:text-gray-400">
@@ -200,6 +240,10 @@ export default function PrivacyPage() {
             </div>
           )}
         </div>
+
+        <button className="w-full bg-white dark:bg-gray-900 rounded-2xl px-4 py-4 text-left text-red-500 font-medium hover:bg-red-50 dark:hover:bg-red-900/20 transition">
+          Удалить мой аккаунт
+        </button>
       </div>
     </div>
   );
