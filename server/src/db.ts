@@ -20,12 +20,14 @@ export interface DbUser {
   password_hash: string;
   display_name: string;
   avatar: string | null;
+  bio: string | null;
+  is_premium: boolean;
   created_at: string;
 }
 
 export interface DbChat {
   id: number;
-  type: 'private' | 'group' | 'channel';
+  type: 'private' | 'group' | 'channel' | 'saved';
   name: string | null;
   avatar: string | null;
   created_by: number;
@@ -69,6 +71,8 @@ export const createUser = (username: string, password: string, displayName: stri
     password_hash: passwordHash,
     display_name: displayName,
     avatar: null,
+    bio: null,
+    is_premium: false,
     created_at: new Date().toISOString(),
   };
   db.users.push(user);
@@ -95,11 +99,26 @@ export const toPublicUser = (user: DbUser) => ({
   username: user.username,
   displayName: user.display_name,
   avatar: user.avatar,
+  bio: user.bio,
+  isPremium: user.is_premium,
   createdAt: user.created_at,
 });
 
+export const updateUserProfile = (
+  userId: number,
+  updates: { displayName?: string; bio?: string; avatar?: string }
+): DbUser | undefined => {
+  const user = db.users.find((u) => u.id === userId);
+  if (!user) return undefined;
+  if (updates.displayName !== undefined) user.display_name = updates.displayName;
+  if (updates.bio !== undefined) user.bio = updates.bio;
+  if (updates.avatar !== undefined) user.avatar = updates.avatar;
+  save();
+  return user;
+};
+
 export const createChat = (
-  type: 'private' | 'group' | 'channel',
+  type: 'private' | 'group' | 'channel' | 'saved',
   name: string | null,
   createdBy: number,
   memberIds: number[]

@@ -3,12 +3,14 @@ export interface User {
   username: string;
   displayName: string;
   avatar?: string;
+  bio?: string;
+  isPremium?: boolean;
   createdAt: string;
 }
 
 export interface Chat {
   id: number;
-  type: 'private' | 'group' | 'channel';
+  type: 'private' | 'group' | 'channel' | 'saved';
   name?: string;
   avatar?: string;
   createdBy: number;
@@ -36,4 +38,25 @@ export interface CreateChatDto {
   type: 'private' | 'group' | 'channel';
   name?: string;
   memberIds: number[];
+}
+
+export interface UpdateProfileDto {
+  displayName?: string;
+  bio?: string;
+  avatar?: string;
+}
+
+export interface NftGift {
+  id: string;
+  name: string;
+  description: string;
+  image: string;
+  price: number;
+  rarity: 'common' | 'rare' | 'epic' | 'legendary';
+}
+
+export interface PremiumFeature {
+  title: string;
+  description: string;
+  icon: string;
 }

@@ -6,14 +6,23 @@ interface Props {
   onSelect: (chat: Chat) => void;
   getDisplayName: (chat: Chat) => string;
   getAvatar: (chat: Chat) => string | undefined;
+  getIcon: (chat: Chat) => string | null;
   currentUserId: number;
 }
 
-export default function ChatList({ chats, activeChatId, onSelect, getDisplayName, getAvatar, currentUserId }: Props) {
+export default function ChatList({
+  chats,
+  activeChatId,
+  onSelect,
+  getDisplayName,
+  getAvatar,
+  getIcon,
+  currentUserId,
+}: Props) {
   const getLastMessagePreview = (chat: Chat) => {
-    if (!chat.lastMessage) return 'No messages yet';
+    if (!chat.lastMessage) return 'Нет сообщений';
     const isOwn = chat.lastMessage.senderId === currentUserId;
-    const senderName = isOwn ? 'You' : chat.lastMessage.sender?.displayName || '';
+    const senderName = isOwn ? 'Вы' : chat.lastMessage.sender?.displayName || '';
     return `${senderName ? senderName + ': ' : ''}${chat.lastMessage.content}`;
   };
 
@@ -25,32 +34,35 @@ export default function ChatList({ chats, activeChatId, onSelect, getDisplayName
     if (isToday) {
       return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     }
-    return date.toLocaleDateString([], { month: 'short', day: 'numeric' });
+    return date.toLocaleDateString([], { day: 'numeric', month: 'short' });
   };
 
   return (
     <div className="flex-1 overflow-y-auto">
       {chats.length === 0 ? (
-        <div className="p-8 text-center text-gray-400">
-          <p>No chats yet</p>
-          <p className="text-sm mt-1">Start a new conversation!</p>
+        <div className="p-8 text-center text-gray-400 dark:text-gray-600">
+          <p>Пока нет чатов</p>
+          <p className="text-sm mt-1">Начните новый разговор!</p>
         </div>
       ) : (
         chats.map((chat) => {
           const avatar = getAvatar(chat);
           const name = getDisplayName(chat);
+          const icon = getIcon(chat);
           const isActive = chat.id === activeChatId;
 
           return (
             <button
               key={chat.id}
               onClick={() => onSelect(chat)}
-              className={`w-full p-3 flex items-center gap-3 text-left transition hover:bg-gray-50 ${
-                isActive ? 'bg-telegram-light' : ''
+              className={`w-full p-3 flex items-center gap-3 text-left transition hover:bg-gray-50 dark:hover:bg-gray-800 ${
+                isActive ? 'bg-telegram-light dark:bg-gray-800' : ''
               }`}
             >
-              <div className="w-12 h-12 rounded-full bg-telegram-blue flex items-center justify-center text-white font-bold text-lg shrink-0">
-                {avatar ? (
+              <div className="w-12 h-12 rounded-full bg-telegram-blue flex items-center justify-center text-white font-bold text-lg shrink-0 relative">
+                {icon ? (
+                  <span className="text-2xl">{icon}</span>
+                ) : avatar ? (
                   <img src={avatar} alt="" className="w-full h-full rounded-full object-cover" />
                 ) : (
                   name[0]?.toUpperCase()
@@ -58,16 +70,18 @@ export default function ChatList({ chats, activeChatId, onSelect, getDisplayName
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center justify-between">
-                  <span className="font-medium text-gray-900 truncate">{name}</span>
-                  <span className="text-xs text-gray-400 shrink-0">
+                  <span className="font-medium text-gray-900 dark:text-white truncate">{name}</span>
+                  <span className="text-xs text-gray-400 dark:text-gray-500 shrink-0">
                     {formatTime(chat.lastMessage?.createdAt)}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <p className="text-sm text-gray-500 truncate">{getLastMessagePreview(chat)}</p>
-                  {chat.type !== 'private' && (
-                    <span className="text-xs text-gray-400 shrink-0 ml-2">
-                      {chat.memberCount} members
+                  <p className="text-sm text-gray-500 dark:text-gray-400 truncate">
+                    {getLastMessagePreview(chat)}
+                  </p>
+                  {chat.type !== 'private' && chat.type !== 'saved' && (
+                    <span className="text-xs text-gray-400 dark:text-gray-500 shrink-0 ml-2">
+                      {chat.memberCount}
                     </span>
                   )}
                 </div>
