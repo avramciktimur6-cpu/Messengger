@@ -3,6 +3,8 @@ import jwt from 'jsonwebtoken';
 import {
   createUser,
   getUserByUsername,
+  getUserByEmail,
+  getUserByLogin,
   verifyPassword,
   toPublicUser,
   createChat,
@@ -10,9 +12,10 @@ import {
 
 const router = Router();
 const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-change-me';
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 router.post('/register', (req: Request, res: Response) => {
-  const { username, password, displayName } = req.body;
+  const { username, password, displayName, email } = req.body;
 
   if (!username || !password || !displayName) {
     return res.status(400).json({ error: 'Username, password and displayName are required' });
@@ -24,7 +27,18 @@ router.post('/register', (req: Request, res: Response) => {
     return res.status(409).json({ error: 'Username already taken' });
   }
 
-  const user = createUser(username, password, displayName);
+  let normalizedEmail: string | null = null;
+  if (email) {
+    normalizedEmail = String(email).trim().toLowerCase();
+    if (!EMAIL_RE.test(normalizedEmail)) {
+      return res.status(400).json({ error: 'Invalid email format' });
+    }
+    if (getUserByEmail(normalizedEmail)) {
+      return res.status(409).json({ error: 'Email already registered' });
+    }
+  }
+
+  const user = createUser(username, password, displayName, normalizedEmail);
   createChat('saved', null, user.id, [user.id]);
   const token = jwt.sign({ userId: user.id }, JWT_SECRET, { expiresIn: '7d' });
 
@@ -38,7 +52,7 @@ router.post('/login', (req: Request, res: Response) => {
     return res.status(400).json({ error: 'Username and password are required' });
   }
 
-  const user = getUserByUsername(username);
+  const user = getUserByLogin(username);
   if (!user || !verifyPassword(user, password)) {
     return res.status(401).json({ error: 'Invalid credentials' });
   }

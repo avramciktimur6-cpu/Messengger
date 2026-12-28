@@ -58,9 +58,8 @@ export default function SettingsPage() {
           icon: '🔒',
           iconBg: 'bg-gray-400',
           title: 'Конфиденциальность',
-          subtitle: 'Время захода, пароль',
-          action: () => {},
-          soon: true,
+          subtitle: 'Кто может писать, чёрный список',
+          action: () => navigate('/privacy'),
         },
         {
           icon: '💾',

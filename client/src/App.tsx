@@ -10,6 +10,7 @@ import StarsPage from './pages/StarsPage';
 import SearchPage from './pages/SearchPage';
 import BotPage from './pages/BotPage';
 import ContactsPage from './pages/ContactsPage';
+import PrivacyPage from './pages/PrivacyPage';
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   const { user, loading } = useAuth();
@@ -89,6 +90,14 @@ export default function App() {
         element={
           <ProtectedRoute>
             <ContactsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/privacy"
+        element={
+          <ProtectedRoute>
+            <PrivacyPage />
           </ProtectedRoute>
         }
       />

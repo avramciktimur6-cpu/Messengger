@@ -10,6 +10,7 @@ import {
   getMessageReactions,
   getChatMembers,
   handleBotCommand,
+  getChatById,
 } from '../db';
 
 const router = Router();
@@ -64,6 +65,19 @@ router.post('/:chatId/messages', auth, (req: Request, res: Response) => {
   }
   if (!isChatMember(chatId, userId)) {
     return res.status(403).json({ error: 'Not a chat member' });
+  }
+
+  const chat = getChatById(chatId);
+  if (chat?.type === 'private') {
+    const other = getChatMembers(chatId).find((m) => m.id !== userId);
+    if (other) {
+      if (other.blacklist.includes(userId)) {
+        return res.status(403).json({ error: 'Вы добавлены в чёрный список этого пользователя' });
+      }
+      if (other.who_can_message === 'nobody') {
+        return res.status(403).json({ error: 'Этот пользователь ограничил получение сообщений' });
+      }
+    }
   }
 
   const msgType = ['text', 'voice', 'sticker'].includes(type) ? type : 'text';

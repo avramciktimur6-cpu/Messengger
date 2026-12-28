@@ -9,6 +9,12 @@ export interface User {
   starsBalance?: number;
   isBot?: boolean;
   birthDate?: string | null;
+  email?: string | null;
+  privacy?: {
+    whoCanMessage: 'everyone' | 'nobody';
+    showLastSeen: boolean;
+  };
+  blacklist?: User[];
   createdAt: string;
 }
 

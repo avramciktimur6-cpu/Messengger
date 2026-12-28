@@ -7,6 +7,7 @@ export default function Login() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
+  const [email, setEmail] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const { login, register } = useAuth();
@@ -18,7 +19,7 @@ export default function Login() {
     setLoading(true);
     try {
       if (isRegister) {
-        await register(username, password, displayName);
+        await register(username, password, displayName, email || undefined);
       } else {
         await login(username, password);
       }
@@ -63,17 +64,32 @@ export default function Login() {
           )}
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              Имя пользователя
+              {isRegister ? 'Email (необязательно)' : 'Имя пользователя или email'}
             </label>
             <input
-              type="text"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
+              type={isRegister ? 'email' : 'text'}
+              value={isRegister ? email : username}
+              onChange={(e) => (isRegister ? setEmail(e.target.value) : setUsername(e.target.value))}
               className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-telegram-blue focus:border-transparent outline-none"
-              placeholder="username"
-              required
+              placeholder={isRegister ? 'you@gmail.com' : 'username или you@gmail.com'}
+              required={!isRegister}
             />
           </div>
+          {isRegister && (
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                Имя пользователя
+              </label>
+              <input
+                type="text"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-telegram-blue focus:border-transparent outline-none"
+                placeholder="username"
+                required
+              />
+            </div>
+          )}
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
               Пароль

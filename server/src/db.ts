@@ -34,6 +34,10 @@ export interface DbUser {
   stars_balance: number;
   is_bot: boolean;
   birth_date: string | null;
+  email: string | null;
+  who_can_message: 'everyone' | 'nobody';
+  show_last_seen: boolean;
+  blacklist: number[];
   created_at: string;
 }
 
@@ -109,6 +113,10 @@ function loadDb(): Database {
         if (u.stars_balance === undefined) u.stars_balance = 0;
         if (u.is_bot === undefined) u.is_bot = false;
         if (u.birth_date === undefined) u.birth_date = null;
+        if (u.email === undefined) u.email = null;
+        if (u.who_can_message === undefined) u.who_can_message = 'everyone';
+        if (u.show_last_seen === undefined) u.show_last_seen = true;
+        if (u.blacklist === undefined) u.blacklist = [];
       }
       for (const m of data.messages || []) {
         if (m.type === undefined) m.type = 'text';
@@ -148,7 +156,12 @@ function save() {
   fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2));
 }
 
-export const createUser = (username: string, password: string, displayName: string): DbUser => {
+export const createUser = (
+  username: string,
+  password: string,
+  displayName: string,
+  email: string | null = null
+): DbUser => {
   const passwordHash = bcrypt.hashSync(password, 10);
   const user: DbUser = {
     id: db.nextUserId++,
@@ -162,6 +175,10 @@ export const createUser = (username: string, password: string, displayName: stri
     stars_balance: 100,
     is_bot: false,
     birth_date: null,
+    email,
+    who_can_message: 'everyone',
+    show_last_seen: true,
+    blacklist: [],
     created_at: new Date().toISOString(),
   };
   db.users.push(user);
@@ -174,6 +191,16 @@ export const getUserById = (id: number): DbUser | undefined =>
 
 export const getUserByUsername = (username: string): DbUser | undefined =>
   db.users.find((u) => u.username === username);
+
+export const getUserByEmail = (email: string): DbUser | undefined =>
+  db.users.find((u) => u.email?.toLowerCase() === email.toLowerCase());
+
+export const getUserByLogin = (login: string): DbUser | undefined =>
+  db.users.find(
+    (u) =>
+      u.username.toLowerCase() === login.toLowerCase() ||
+      u.email?.toLowerCase() === login.toLowerCase()
+  );
 
 export const searchUsers = (query: string, excludeId: number): DbUser[] =>
   db.users
@@ -201,7 +228,13 @@ export const toPublicUser = (user: DbUser) => ({
 
 export const updateUserProfile = (
   userId: number,
-  updates: { displayName?: string; bio?: string; avatar?: string; birthDate?: string | null }
+  updates: {
+    displayName?: string;
+    bio?: string;
+    avatar?: string;
+    birthDate?: string | null;
+    email?: string | null;
+  }
 ): DbUser | undefined => {
   const user = db.users.find((u) => u.id === userId);
   if (!user) return undefined;
@@ -209,6 +242,35 @@ export const updateUserProfile = (
   if (updates.bio !== undefined) user.bio = updates.bio;
   if (updates.avatar !== undefined) user.avatar = updates.avatar;
   if (updates.birthDate !== undefined) user.birth_date = updates.birthDate;
+  if (updates.email !== undefined) user.email = updates.email;
+  save();
+  return user;
+};
+
+export const updatePrivacy = (
+  userId: number,
+  privacy: { whoCanMessage?: 'everyone' | 'nobody'; showLastSeen?: boolean }
+): DbUser | undefined => {
+  const user = db.users.find((u) => u.id === userId);
+  if (!user) return undefined;
+  if (privacy.whoCanMessage) user.who_can_message = privacy.whoCanMessage;
+  if (privacy.showLastSeen !== undefined) user.show_last_seen = privacy.showLastSeen;
+  save();
+  return user;
+};
+
+export const addToBlacklist = (userId: number, targetId: number): DbUser | undefined => {
+  const user = db.users.find((u) => u.id === userId);
+  if (!user || userId === targetId) return undefined;
+  if (!user.blacklist.includes(targetId)) user.blacklist.push(targetId);
+  save();
+  return user;
+};
+
+export const removeFromBlacklist = (userId: number, targetId: number): DbUser | undefined => {
+  const user = db.users.find((u) => u.id === userId);
+  if (!user) return undefined;
+  user.blacklist = user.blacklist.filter((id) => id !== targetId);
   save();
   return user;
 };
@@ -498,6 +560,10 @@ export const ensureBot = (): DbUser => {
       stars_balance: 0,
       is_bot: true,
       birth_date: null,
+      email: null,
+      who_can_message: 'everyone',
+      show_last_seen: true,
+      blacklist: [],
       created_at: new Date().toISOString(),
     };
     db.users.push(bot);
