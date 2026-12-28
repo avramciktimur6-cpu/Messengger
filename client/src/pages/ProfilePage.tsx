@@ -17,6 +17,7 @@ export default function ProfilePage() {
   const [error, setError] = useState('');
   const [gifts, setGifts] = useState<Gift[]>([]);
   const [tab, setTab] = useState<Tab>('gifts');
+  const [giftMessage, setGiftMessage] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -27,6 +28,8 @@ export default function ProfilePage() {
       api.get(`/users/${user.id}/gifts`).then(setGifts).catch(() => {});
     }
   }, [user?.id]);
+
+  if (!user) return null;
 
   const handleSave = async () => {
     setSaving(true);
@@ -64,7 +67,21 @@ export default function ProfilePage() {
     reader.readAsDataURL(file);
   };
 
-  if (!user) return null;
+  const sellGift = async (gift: Gift) => {
+    const price = gift.sellPrice ?? 0;
+    if (!window.confirm(`Продать «${gift.giftName}» за ${price} ⭐?`)) return;
+    setError('');
+    try {
+      const data = await api.post('/stars/sell-gift', { giftId: gift.id });
+      const storedUser = JSON.parse(localStorage.getItem('user') || '{}');
+      localStorage.setItem('user', JSON.stringify({ ...storedUser, ...data.user }));
+      const giftsData = await api.get(`/users/${user.id}/gifts`);
+      setGifts(giftsData);
+      setGiftMessage(`«${data.soldName}» продан за ${data.soldPrice} ⭐`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Ошибка продажи');
+    }
+  };
 
   const formatBirthDate = (dateStr: string) => {
     const d = new Date(dateStr);
@@ -237,33 +254,47 @@ export default function ProfilePage() {
         </div>
 
         {tab === 'gifts' ? (
-          gifts.length === 0 ? (
-            <div className="bg-white dark:bg-gray-900 rounded-2xl px-6 py-10 text-center text-gray-400 dark:text-gray-600">
-              <div className="text-4xl mb-2">🎁</div>
-              <p>Подарков пока нет</p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-3 gap-3">
-              {gifts.map((gift) => (
-                <div
-                  key={gift.id}
-                  className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-3 text-center hover:shadow-md transition"
-                >
-                  <div className="text-5xl mb-2">{gift.giftImage}</div>
-                  <div className="font-medium text-xs text-gray-900 dark:text-white truncate">
-                    {gift.giftName}
-                    {gift.quantity && gift.quantity > 1 ? ` x${gift.quantity}` : ''}
+          <>
+            {giftMessage && (
+              <div className="bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 rounded-xl p-3 mb-3 text-sm">
+                {giftMessage}
+              </div>
+            )}
+            {error && <div className="text-red-500 text-sm mb-3">{error}</div>}
+            {gifts.length === 0 ? (
+              <div className="bg-white dark:bg-gray-900 rounded-2xl px-6 py-10 text-center text-gray-400 dark:text-gray-600">
+                <div className="text-4xl mb-2">🎁</div>
+                <p>Подарков пока нет</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-3 gap-3">
+                {gifts.map((gift) => (
+                  <div
+                    key={gift.id}
+                    className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-3 text-center hover:shadow-md transition"
+                  >
+                    <div className="text-5xl mb-2">{gift.giftImage}</div>
+                    <div className="font-medium text-xs text-gray-900 dark:text-white truncate">
+                      {gift.giftName}
+                      {gift.quantity && gift.quantity > 1 ? ` x${gift.quantity}` : ''}
+                    </div>
+                    <div className="text-xs text-gray-500 dark:text-gray-400 truncate">
+                      от {gift.fromUser?.displayName || '—'}
+                    </div>
+                    <div className="text-xs text-gray-400 dark:text-gray-500 mb-2">
+                      {formatDateTime(gift.createdAt)}
+                    </div>
+                    <button
+                      onClick={() => sellGift(gift)}
+                      className="w-full py-1.5 bg-amber-400 hover:bg-amber-500 text-white text-xs font-bold rounded-lg transition"
+                    >
+                      Продать за {gift.sellPrice ?? 0} ⭐
+                    </button>
                   </div>
-                  <div className="text-xs text-gray-500 dark:text-gray-400 truncate">
-                    от {gift.fromUser?.displayName || '—'}
-                  </div>
-                  <div className="text-xs text-gray-400 dark:text-gray-500">
-                    {formatDateTime(gift.createdAt)}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )
+                ))}
+              </div>
+            )}
+          </>
         ) : (
           <div className="bg-white dark:bg-gray-900 rounded-2xl px-6 py-10 text-center text-gray-400 dark:text-gray-600">
             <p>Публикаций пока нет</p>

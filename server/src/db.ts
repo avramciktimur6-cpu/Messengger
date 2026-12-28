@@ -46,7 +46,7 @@ export interface DbUser {
 export interface DbTransaction {
   id: number;
   userId: number;
-  type: 'purchase' | 'send' | 'receive' | 'premium' | 'gift';
+  type: 'purchase' | 'send' | 'receive' | 'premium' | 'gift' | 'sale';
   amount: number;
   counterpartyId?: number;
   description: string;
@@ -96,6 +96,7 @@ export interface DbGift {
   giftName: string;
   giftImage: string;
   quantity: number;
+  unitPrice: number;
   createdAt: string;
 }
 
@@ -129,6 +130,7 @@ function loadDb(): Database {
       }
       for (const g of data.gifts || []) {
         if (g.quantity === undefined) g.quantity = 1;
+        if (g.unitPrice === undefined) g.unitPrice = 0;
       }
       return data;
     } catch {
@@ -502,6 +504,7 @@ export const sendGifts = (
       giftName: gift.name,
       giftImage: gift.image,
       quantity: qty,
+      unitPrice: gift.price,
       createdAt: new Date().toISOString(),
     });
     const msg = createMessage(
@@ -527,6 +530,28 @@ export const sendGifts = (
   addTransaction(toUserId, 'receive', recipientGain, `Подарки от ${fromUser.display_name}`, fromUserId);
   save();
   return { fromUser, toUser, chat, messages, total };
+};
+
+export const sellGift = (
+  userId: number,
+  giftRecordId: number
+): { user: DbUser; transaction: DbTransaction; soldName: string; soldPrice: number } => {
+  const user = db.users.find((u) => u.id === userId);
+  if (!user) throw new Error('User not found');
+  const gift = db.gifts.find((g) => g.id === giftRecordId && g.toUserId === userId);
+  if (!gift) throw new Error('Подарок не найден');
+  const catalogItem = GIFT_CATALOG.find((g) => g.id === gift.giftId);
+  const basePrice = gift.unitPrice || catalogItem?.price || 0;
+  const sellPrice = Math.max(0, basePrice - 5);
+  if (gift.quantity > 1) {
+    gift.quantity -= 1;
+  } else {
+    db.gifts = db.gifts.filter((g) => g.id !== giftRecordId);
+  }
+  user.stars_balance += sellPrice;
+  const tx = addTransaction(userId, 'sale', sellPrice, `Продажа подарка «${gift.giftName}»`);
+  save();
+  return { user, transaction: tx, soldName: gift.giftName, soldPrice: sellPrice };
 };
 
 export const getUserGifts = (userId: number): DbGift[] =>

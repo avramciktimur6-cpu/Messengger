@@ -10,6 +10,7 @@ import {
   addToBlacklist,
   removeFromBlacklist,
   getUserGifts,
+  GIFT_CATALOG,
   DbUser,
 } from '../db';
 
@@ -127,6 +128,8 @@ router.get('/:id/gifts', auth, (req: Request, res: Response) => {
   if (!user) return res.status(404).json({ error: 'User not found' });
   const gifts = getUserGifts(user.id).map((g) => {
     const from = getUserById(g.fromUserId);
+    const catalogItem = GIFT_CATALOG.find((c) => c.id === g.giftId);
+    const basePrice = g.unitPrice || catalogItem?.price || 0;
     return {
       id: g.id,
       fromUser: from ? toPublicUser(from) : null,
@@ -134,6 +137,8 @@ router.get('/:id/gifts', auth, (req: Request, res: Response) => {
       giftName: g.giftName,
       giftImage: g.giftImage,
       quantity: g.quantity,
+      unitPrice: basePrice,
+      sellPrice: Math.max(0, basePrice - 5),
       createdAt: g.createdAt,
     };
   });

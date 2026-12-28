@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { User } from '@messenger/shared';
 import { useTheme } from '../contexts/ThemeContext';
+import { useAuth } from '../contexts/AuthContext';
 import { PremiumModal } from './PremiumModal';
 
 interface Props {
@@ -12,6 +13,7 @@ interface Props {
 
 export default function Sidebar({ user, onLogout, onClose }: Props) {
   const { theme, toggleTheme } = useTheme();
+  const { accounts, activeIndex, switchAccount } = useAuth();
   const navigate = useNavigate();
   const [showPremium, setShowPremium] = useState(false);
 
@@ -86,6 +88,51 @@ export default function Sidebar({ user, onLogout, onClose }: Props) {
               </button>
             </div>
           </div>
+        </div>
+
+        <div className="px-2 py-2 border-b border-gray-200 dark:border-gray-700">
+          {accounts.map((acc, i) => (
+            <button
+              key={acc.user.id}
+              onClick={() => switchAccount(i)}
+              className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-left transition ${
+                i === activeIndex
+                  ? 'bg-telegram-light dark:bg-gray-800'
+                  : 'hover:bg-gray-100 dark:hover:bg-gray-800'
+              }`}
+            >
+              <div className="w-9 h-9 rounded-full bg-telegram-blue flex items-center justify-center text-white font-bold text-sm shrink-0 overflow-hidden">
+                {acc.user.avatar ? (
+                  <img src={acc.user.avatar} alt="" className="w-full h-full object-cover" />
+                ) : (
+                  acc.user.displayName.replace('[OWNER] ', '')[0]?.toUpperCase()
+                )}
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="font-medium text-sm text-gray-900 dark:text-white truncate">
+                  {acc.user.displayName}
+                </div>
+                <div className="text-xs text-gray-500 dark:text-gray-400 truncate">@{acc.user.username}</div>
+              </div>
+              {i === activeIndex && (
+                <svg className="w-5 h-5 text-telegram-blue shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                </svg>
+              )}
+            </button>
+          ))}
+          <button
+            onClick={() => {
+              navigate('/login');
+              onClose();
+            }}
+            className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-left text-telegram-blue hover:bg-gray-100 dark:hover:bg-gray-800 transition"
+          >
+            <div className="w-9 h-9 rounded-full border-2 border-dashed border-telegram-blue flex items-center justify-center text-telegram-blue shrink-0">
+              +
+            </div>
+            <span className="font-medium text-sm">Добавить аккаунт</span>
+          </button>
         </div>
 
         <div className="flex-1 py-2 overflow-y-auto">

@@ -125,6 +125,7 @@ export default function StarsPage() {
       case 'receive': return '📥';
       case 'premium': return '👑';
       case 'gift': return '🎁';
+      case 'sale': return '💰';
     }
   };
 

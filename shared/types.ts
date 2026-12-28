@@ -96,7 +96,7 @@ export interface PremiumFeature {
 export interface Transaction {
   id: number;
   userId: number;
-  type: 'purchase' | 'send' | 'receive' | 'premium' | 'gift';
+  type: 'purchase' | 'send' | 'receive' | 'premium' | 'gift' | 'sale';
   amount: number;
   counterpartyId?: number;
   description: string;
@@ -110,5 +110,7 @@ export interface Gift {
   giftName: string;
   giftImage: string;
   quantity?: number;
+  unitPrice?: number;
+  sellPrice?: number;
   createdAt: string;
 }
