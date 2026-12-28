@@ -5,7 +5,7 @@ export interface User {
   avatar?: string;
   bio?: string;
   isPremium?: boolean;
-  starsBalance: number;
+  starsBalance?: number;
   createdAt: string;
 }
 

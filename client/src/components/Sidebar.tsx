@@ -95,7 +95,7 @@ export default function Sidebar({ user, onLogout, onClose }: Props) {
                 }}
                 className="text-sm text-yellow-300 hover:text-yellow-200 flex items-center gap-1 mt-1"
               >
-                ⭐ {user.starsBalance.toLocaleString('ru-RU')}
+                ⭐ {(user.starsBalance ?? 0).toLocaleString('ru-RU')}
               </button>
             </div>
           </div>
