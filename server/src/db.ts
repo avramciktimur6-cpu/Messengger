@@ -34,6 +34,7 @@ export interface DbUser {
   stars_balance: number;
   is_bot: boolean;
   is_support: boolean;
+  is_owner: boolean;
   birth_date: string | null;
   email: string | null;
   who_can_message: 'everyone' | 'nobody';
@@ -115,6 +116,7 @@ function loadDb(): Database {
         if (u.stars_balance === undefined) u.stars_balance = 0;
         if (u.is_bot === undefined) u.is_bot = false;
         if (u.is_support === undefined) u.is_support = false;
+        if (u.is_owner === undefined) u.is_owner = false;
         if (u.birth_date === undefined) u.birth_date = null;
         if (u.email === undefined) u.email = null;
         if (u.who_can_message === undefined) u.who_can_message = 'everyone';
@@ -181,6 +183,7 @@ export const createUser = (
     stars_balance: 100,
     is_bot: false,
     is_support: false,
+    is_owner: false,
     birth_date: null,
     email,
     who_can_message: 'everyone',
@@ -220,7 +223,8 @@ export const verifyPassword = (user: DbUser, password: string): boolean =>
 export const toPublicUser = (user: DbUser) => ({
   id: user.id,
   username: user.username,
-  displayName: user.display_name,
+  displayName: user.is_owner ? `[OWNER] ${user.display_name}` : user.display_name,
+  isOwner: user.is_owner,
   avatar: user.avatar,
   bio: user.bio,
   isPremium:
@@ -639,6 +643,7 @@ export const ensureBot = (): DbUser => {
       stars_balance: 0,
       is_bot: true,
       is_support: false,
+      is_owner: false,
       birth_date: null,
       email: null,
       who_can_message: 'everyone',
@@ -725,6 +730,7 @@ export const ensureSupport = (): DbUser => {
       stars_balance: 0,
       is_bot: true,
       is_support: true,
+      is_owner: false,
       birth_date: null,
       email: null,
       who_can_message: 'everyone',
@@ -740,6 +746,18 @@ export const ensureSupport = (): DbUser => {
     save();
   }
   return support;
+};
+
+export const ensureOwner = (): void => {
+  if (db.users.some((u) => u.is_owner)) return;
+  const first = db.users
+    .filter((u) => !u.is_bot && !u.is_support)
+    .sort((a, b) => a.id - b.id)[0];
+  if (first) {
+    first.is_owner = true;
+    save();
+    console.log(`Owner assigned to @${first.username}`);
+  }
 };
 
 export const ensureSupportChat = (userId: number): DbChat => {

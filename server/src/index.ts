@@ -12,7 +12,7 @@ import starsRoutes from './routes/stars';
 import storyRoutes from './routes/stories';
 import searchRoutes from './routes/search';
 import botRoutes from './routes/bot';
-import { isChatMember, getUserChatIds, ensureBot, ensureSupport } from './db';
+import { isChatMember, getUserChatIds, ensureBot, ensureSupport, ensureOwner } from './db';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-change-me';
 const PORT = process.env.PORT || 3001;
@@ -100,6 +100,7 @@ io.on('connection', (socket) => {
 
 ensureBot();
 ensureSupport();
+ensureOwner();
 
 server.listen(PORT, () => {
   console.log(`Server running on http://localhost:${PORT}`);

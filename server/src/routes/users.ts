@@ -16,6 +16,8 @@ import {
 const router = Router();
 const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-change-me';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const FORBIDDEN_NAME_RE = /[*\[{\(\/]/;
+const FORBIDDEN_MSG = 'Запрещены символы: * [ { ( /';
 
 const auth = (req: Request, res: Response, next: Function) => {
   const token = req.headers.authorization?.replace('Bearer ', '');
@@ -60,6 +62,14 @@ router.patch('/me', auth, (req: Request, res: Response) => {
   const userId = (req as any).userId;
   const { displayName, bio, avatar, birthDate, email } = req.body;
 
+  let cleanDisplayName = displayName;
+  if (typeof cleanDisplayName === 'string') {
+    cleanDisplayName = cleanDisplayName.replace(/^\[OWNER\]\s*/, '');
+    if (FORBIDDEN_NAME_RE.test(cleanDisplayName)) {
+      return res.status(400).json({ error: `Display name: ${FORBIDDEN_MSG}` });
+    }
+  }
+
   let normalizedEmail: string | null | undefined = undefined;
   if (email !== undefined) {
     normalizedEmail = email ? String(email).trim().toLowerCase() : null;
@@ -74,7 +84,7 @@ router.patch('/me', auth, (req: Request, res: Response) => {
     }
   }
 
-  const user = updateUserProfile(userId, { displayName, bio, avatar, birthDate, email: normalizedEmail });
+  const user = updateUserProfile(userId, { displayName: cleanDisplayName, bio, avatar, birthDate, email: normalizedEmail });
   if (!user) return res.status(404).json({ error: 'User not found' });
   res.json(serializeMe(user));
 });

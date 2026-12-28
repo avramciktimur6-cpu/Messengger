@@ -9,17 +9,27 @@ import {
   toPublicUser,
   createChat,
   ensureSupport,
+  ensureOwner,
 } from '../db';
 
 const router = Router();
 const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-change-me';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const FORBIDDEN_NAME_RE = /[*\[{\(\/]/;
+const FORBIDDEN_MSG = 'Запрещены символы: * [ { ( /';
 
 router.post('/register', (req: Request, res: Response) => {
   const { username, password, displayName, email } = req.body;
 
   if (!username || !password || !displayName) {
     return res.status(400).json({ error: 'Username, password and displayName are required' });
+  }
+  if (FORBIDDEN_NAME_RE.test(username)) {
+    return res.status(400).json({ error: `Username: ${FORBIDDEN_MSG}` });
+  }
+  const cleanDisplayName = String(displayName).replace(/^\[OWNER\]\s*/, '');
+  if (FORBIDDEN_NAME_RE.test(cleanDisplayName)) {
+    return res.status(400).json({ error: `Display name: ${FORBIDDEN_MSG}` });
   }
   if (password.length < 6) {
     return res.status(400).json({ error: 'Password must be at least 6 characters' });
@@ -39,7 +49,8 @@ router.post('/register', (req: Request, res: Response) => {
     }
   }
 
-  const user = createUser(username, password, displayName, normalizedEmail);
+  const user = createUser(username, password, cleanDisplayName, normalizedEmail);
+  ensureOwner();
   createChat('saved', null, user.id, [user.id]);
   const support = ensureSupport();
   createChat('private', null, user.id, [user.id, support.id]);

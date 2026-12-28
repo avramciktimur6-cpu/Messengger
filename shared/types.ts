@@ -9,6 +9,7 @@ export interface User {
   starsBalance?: number;
   isBot?: boolean;
   isSupport?: boolean;
+  isOwner?: boolean;
   birthDate?: string | null;
   email?: string | null;
   privacy?: {
