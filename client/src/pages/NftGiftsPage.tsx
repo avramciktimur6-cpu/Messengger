@@ -10,6 +10,20 @@ const rarityColors = {
   legendary: 'border-yellow-400 dark:border-yellow-500',
 };
 
+const rarityGradients = {
+  common: 'from-gray-50 to-gray-100 dark:from-gray-800 dark:to-gray-900',
+  rare: 'from-blue-50 via-indigo-50 to-blue-100 dark:from-blue-900/40 dark:to-indigo-900/40',
+  epic: 'from-purple-50 via-fuchsia-50 to-purple-100 dark:from-purple-900/40 dark:to-fuchsia-900/40',
+  legendary: 'from-amber-50 via-orange-50 to-yellow-100 dark:from-amber-900/40 dark:to-orange-900/40',
+};
+
+const rarityGlows = {
+  common: 'bg-gray-400/40',
+  rare: 'bg-blue-400/40',
+  epic: 'bg-purple-400/40',
+  legendary: 'bg-amber-400/50',
+};
+
 const rarityLabels = {
   common: 'Обычный',
   rare: 'Редкий',
@@ -130,14 +144,17 @@ export default function NftGiftsPage() {
             return (
               <div
                 key={gift.id}
-                className={`bg-white dark:bg-gray-900 rounded-2xl border-2 ${rarityColors[gift.rarity]} p-3 text-center relative`}
+                className={`bg-gradient-to-br ${rarityGradients[gift.rarity]} rounded-2xl border-2 ${rarityColors[gift.rarity]} p-3 text-center relative hover:shadow-lg transition`}
               >
                 {inCart > 0 && (
                   <span className="absolute top-2 right-2 bg-telegram-blue text-white text-xs font-bold rounded-full w-6 h-6 flex items-center justify-center">
                     {inCart}
                   </span>
                 )}
-                <div className="text-5xl mb-2">{gift.image}</div>
+                <div className="relative mb-2 py-2">
+                  <div className={`absolute inset-0 m-auto w-16 h-16 rounded-full blur-2xl ${rarityGlows[gift.rarity]}`} />
+                  <div className="text-6xl relative drop-shadow-lg">{gift.image}</div>
+                </div>
                 <div className="font-bold text-sm text-gray-900 dark:text-white mb-0.5">{gift.name}</div>
                 <div
                   className={`inline-block px-2 py-0.5 rounded-full text-xs font-medium mb-2 ${
