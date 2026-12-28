@@ -10,6 +10,7 @@ import {
   getLastMessage,
   getUserById,
   findOrCreatePrivateChat,
+  ensureSupportChat,
 } from '../db';
 
 const router = Router();
@@ -29,6 +30,7 @@ const auth = (req: Request, res: Response, next: Function) => {
 
 router.get('/', auth, (req: Request, res: Response) => {
   const userId = (req as any).userId;
+  ensureSupportChat(userId);
   const chats = getUserChats(userId);
 
   const result = chats.map((chat) => {

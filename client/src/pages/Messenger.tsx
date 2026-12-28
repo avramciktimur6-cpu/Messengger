@@ -112,6 +112,11 @@ export default function Messenger() {
     await api.post(`/chats/${activeChat.id}/messages`, { content, type, duration });
   };
 
+  const openSupportChat = () => {
+    const supportChat = chats.find((c) => c.members?.some((m) => m.isSupport));
+    if (supportChat) openChat(supportChat);
+  };
+
   const onReactionsUpdate = useCallback((messageId: number, reactions: any[]) => {
     setMessages((prev) => prev.map((m) => (m.id === messageId ? { ...m, reactions } : m)));
   }, []);
@@ -135,6 +140,7 @@ export default function Messenger() {
   };
 
   const getChatIcon = (chat: Chat) => {
+    if (chat.members?.some((m) => m.isSupport)) return '🛟';
     if (chat.type === 'saved') return '🔖';
     if (chat.type === 'channel') return '📢';
     if (chat.type === 'group') return '👥';
@@ -257,6 +263,7 @@ export default function Messenger() {
             onCall={() => setCallChat(activeChat)}
             onOpenMembers={() => setShowMembers(true)}
             onReactionsUpdate={onReactionsUpdate}
+            onOpenSupport={openSupportChat}
           />
         ) : (
           <div className="flex-1 flex items-center justify-center text-gray-400 dark:text-gray-600">

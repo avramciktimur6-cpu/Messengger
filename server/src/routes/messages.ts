@@ -10,6 +10,7 @@ import {
   getMessageReactions,
   getChatMembers,
   handleBotCommand,
+  handleSupportCommand,
   getChatById,
 } from '../db';
 
@@ -86,10 +87,21 @@ router.post('/:chatId/messages', auth, (req: Request, res: Response) => {
   const result = serializeMessage(message);
   req.app.get('io').to(`chat:${chatId}`).emit('message:new', result);
 
-  if (msgType === 'text' && content.trim().startsWith('/')) {
-    const bot = getChatMembers(chatId).find((m) => m.is_bot);
-    if (bot) {
-      const reply = handleBotCommand(bot, userId, chatId, content);
+  const bot = getChatMembers(chatId).find((m) => m.is_bot);
+  if (msgType === 'text' && bot) {
+    const text = content.trim();
+    if (bot.is_support) {
+      const reply = text.startsWith('/')
+        ? handleSupportCommand(bot, userId, chatId, text)
+        : createMessage(
+            chatId,
+            bot.id,
+            'Ваше обращение зарегистрировано. Оператор ответит в ближайшее время.\nДля справки введите /help',
+            'text'
+          );
+      req.app.get('io').to(`chat:${chatId}`).emit('message:new', serializeMessage(reply));
+    } else if (text.startsWith('/')) {
+      const reply = handleBotCommand(bot, userId, chatId, text);
       req.app.get('io').to(`chat:${chatId}`).emit('message:new', serializeMessage(reply));
     }
   }

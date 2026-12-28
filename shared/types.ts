@@ -8,6 +8,7 @@ export interface User {
   premiumUntil?: string | null;
   starsBalance?: number;
   isBot?: boolean;
+  isSupport?: boolean;
   birthDate?: string | null;
   email?: string | null;
   privacy?: {

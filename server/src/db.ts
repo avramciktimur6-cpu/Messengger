@@ -33,6 +33,7 @@ export interface DbUser {
   premium_until: string | null;
   stars_balance: number;
   is_bot: boolean;
+  is_support: boolean;
   birth_date: string | null;
   email: string | null;
   who_can_message: 'everyone' | 'nobody';
@@ -112,6 +113,7 @@ function loadDb(): Database {
         if (u.premium_until === undefined) u.premium_until = null;
         if (u.stars_balance === undefined) u.stars_balance = 0;
         if (u.is_bot === undefined) u.is_bot = false;
+        if (u.is_support === undefined) u.is_support = false;
         if (u.birth_date === undefined) u.birth_date = null;
         if (u.email === undefined) u.email = null;
         if (u.who_can_message === undefined) u.who_can_message = 'everyone';
@@ -174,6 +176,7 @@ export const createUser = (
     premium_until: null,
     stars_balance: 100,
     is_bot: false,
+    is_support: false,
     birth_date: null,
     email,
     who_can_message: 'everyone',
@@ -222,6 +225,7 @@ export const toPublicUser = (user: DbUser) => ({
   premiumUntil: user.premium_until,
   starsBalance: user.stars_balance,
   isBot: user.is_bot,
+  isSupport: user.is_support,
   birthDate: user.birth_date,
   createdAt: user.created_at,
 });
@@ -559,6 +563,7 @@ export const ensureBot = (): DbUser => {
       premium_until: null,
       stars_balance: 0,
       is_bot: true,
+      is_support: false,
       birth_date: null,
       email: null,
       who_can_message: 'everyone',
@@ -626,6 +631,81 @@ export const handleBotCommand = (bot: DbUser, userId: number, chatId: number, te
     }
     default:
       reply = 'Неизвестная команда. Введите /start для списка команд.';
+  }
+  return createMessage(chatId, bot.id, reply, 'text');
+};
+
+export const ensureSupport = (): DbUser => {
+  let support = getUserByUsername('support');
+  if (!support) {
+    support = {
+      id: db.nextUserId++,
+      username: 'support',
+      password_hash: bcrypt.hashSync(Math.random().toString(36), 10),
+      display_name: 'Тех. поддержка',
+      avatar: null,
+      bio: 'Служба поддержки Messenger',
+      is_premium: false,
+      premium_until: null,
+      stars_balance: 0,
+      is_bot: true,
+      is_support: true,
+      birth_date: null,
+      email: null,
+      who_can_message: 'everyone',
+      show_last_seen: true,
+      blacklist: [],
+      created_at: new Date().toISOString(),
+    };
+    db.users.push(support);
+    save();
+  } else if (!support.is_support) {
+    support.is_support = true;
+    support.is_bot = true;
+    save();
+  }
+  return support;
+};
+
+export const ensureSupportChat = (userId: number): DbChat => {
+  const support = ensureSupport();
+  const existing = db.chats.find((c) => {
+    if (c.type !== 'private') return false;
+    const ids = getChatMembers(c.id).map((m) => m.id);
+    return ids.includes(userId) && ids.includes(support.id);
+  });
+  if (existing) return existing;
+  return createChat('private', null, userId, [userId, support.id]);
+};
+
+export const handleSupportCommand = (
+  bot: DbUser,
+  userId: number,
+  chatId: number,
+  text: string
+): DbMessage => {
+  const user = getUserById(userId);
+  const cmd = text.trim().split(/\s+/)[0].toLowerCase();
+  let reply: string;
+  switch (cmd) {
+    case '/help':
+      reply =
+        'Справка поддержки:\n/status — ваши блокировки\n/help — этот список команд\n\nОставьте сообщение — оператор ответит в этом чате.';
+      break;
+    case '/status': {
+      const blockedBy = db.users
+        .filter((u) => u.blacklist.includes(userId))
+        .map((u) => u.display_name);
+      const blocked = user
+        ? user.blacklist.map((id) => getUserById(id)?.display_name).filter(Boolean)
+        : [];
+      reply = `Вы заблокировали: ${blocked.join(', ') || 'никого'}\nВы в чёрном списке у: ${
+        blockedBy.join(', ') || 'никого'
+      }`;
+      break;
+    }
+    default:
+      reply = 'Неизвестная команда. Введите /help для списка команд.';
   }
   return createMessage(chatId, bot.id, reply, 'text');
 };

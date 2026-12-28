@@ -15,6 +15,7 @@ interface Props {
   onCall: () => void;
   onOpenMembers: () => void;
   onReactionsUpdate: (messageId: number, reactions: any[]) => void;
+  onOpenSupport: () => void;
 }
 
 const REACTION_EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
@@ -32,9 +33,11 @@ export default function ChatWindow({
   onCall,
   onOpenMembers,
   onReactionsUpdate,
+  onOpenSupport,
 }: Props) {
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState('');
   const [showReactionsFor, setShowReactionsFor] = useState<number | null>(null);
   const [showStickers, setShowStickers] = useState(false);
   const [recording, setRecording] = useState(false);
@@ -76,9 +79,12 @@ export default function ChatWindow({
     e.preventDefault();
     if (!input.trim() || sending) return;
     setSending(true);
+    setSendError('');
     try {
       await onSend(input.trim(), 'text');
       setInput('');
+    } catch (err) {
+      setSendError(err instanceof Error ? err.message : 'Ошибка отправки');
     } finally {
       setSending(false);
     }
@@ -100,7 +106,12 @@ export default function ChatWindow({
         const blob = new Blob(chunksRef.current, { type: 'audio/webm' });
         const reader = new FileReader();
         reader.onloadend = async () => {
-          await onSend(reader.result as string, 'voice', duration);
+          try {
+            await onSend(reader.result as string, 'voice', duration);
+            setSendError('');
+          } catch (err) {
+            setSendError(err instanceof Error ? err.message : 'Ошибка отправки');
+          }
         };
         reader.readAsDataURL(blob);
       };
@@ -302,8 +313,13 @@ export default function ChatWindow({
               <button
                 key={s}
                 onClick={async () => {
-                  await onSend(s, 'sticker');
-                  setShowStickers(false);
+                  try {
+                    await onSend(s, 'sticker');
+                    setShowStickers(false);
+                    setSendError('');
+                  } catch (err) {
+                    setSendError(err instanceof Error ? err.message : 'Ошибка отправки');
+                  }
                 }}
                 className="text-3xl p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition"
               >
@@ -315,6 +331,21 @@ export default function ChatWindow({
       )}
 
       <form onSubmit={handleSubmit} className="p-4 bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-800">
+        {sendError && (
+          <div className="mb-2 text-sm text-red-500 flex items-center gap-2 flex-wrap">
+            <span>{sendError}</span>
+            <button
+              type="button"
+              onClick={() => {
+                setSendError('');
+                onOpenSupport();
+              }}
+              className="text-telegram-blue hover:underline"
+            >
+              🛟 Написать в тех. поддержку
+            </button>
+          </div>
+        )}
         <div className="flex gap-2 items-center">
           <button
             type="button"

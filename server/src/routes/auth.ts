@@ -8,6 +8,7 @@ import {
   verifyPassword,
   toPublicUser,
   createChat,
+  ensureSupport,
 } from '../db';
 
 const router = Router();
@@ -40,6 +41,8 @@ router.post('/register', (req: Request, res: Response) => {
 
   const user = createUser(username, password, displayName, normalizedEmail);
   createChat('saved', null, user.id, [user.id]);
+  const support = ensureSupport();
+  createChat('private', null, user.id, [user.id, support.id]);
   const token = jwt.sign({ userId: user.id }, JWT_SECRET, { expiresIn: '7d' });
 
   res.status(201).json({ token, user: toPublicUser(user) });
