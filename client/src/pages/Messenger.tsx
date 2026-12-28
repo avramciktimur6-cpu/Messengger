@@ -23,6 +23,8 @@ export default function Messenger() {
   const [showSidebar, setShowSidebar] = useState(false);
   const [showMembers, setShowMembers] = useState(false);
   const [callChat, setCallChat] = useState<Chat | null>(null);
+  const [filter, setFilter] = useState<'all' | 'private' | 'group' | 'channel'>('all');
+  const [unread, setUnread] = useState<Record<number, number>>({});
 
   const loadChats = async () => {
     const data = await api.get('/chats');
@@ -39,6 +41,8 @@ export default function Messenger() {
     socket.on('message:new', (message: Message) => {
       if (activeChat && message.chatId === activeChat.id) {
         setMessages((prev) => [...prev, message]);
+      } else {
+        setUnread((prev) => ({ ...prev, [message.chatId]: (prev[message.chatId] || 0) + 1 }));
       }
       loadChats();
     });
@@ -70,7 +74,10 @@ export default function Messenger() {
     const chatParam = searchParams.get('chat');
     if (chatParam && chats.length > 0 && activeChat?.id !== Number(chatParam)) {
       const found = chats.find((c) => c.id === Number(chatParam));
-      if (found) setActiveChat(found);
+      if (found) {
+        setActiveChat(found);
+        setUnread((prev) => ({ ...prev, [found.id]: 0 }));
+      }
     }
   }, [chats, searchParams]);
 
@@ -82,6 +89,11 @@ export default function Messenger() {
       setMessages([]);
     }
   }, [activeChat?.id]);
+
+  const openChat = (chat: Chat) => {
+    setActiveChat(chat);
+    setUnread((prev) => ({ ...prev, [chat.id]: 0 }));
+  };
 
   const handleLogout = () => {
     disconnectSocket();
@@ -131,6 +143,18 @@ export default function Messenger() {
 
   const getOtherUser = (chat: Chat) => chat.members?.find((m) => m.id !== user?.id);
 
+  const filters: { id: typeof filter; label: string }[] = [
+    { id: 'all', label: 'Все' },
+    { id: 'private', label: 'Лично' },
+    { id: 'group', label: 'Группы' },
+    { id: 'channel', label: 'Каналы' },
+  ];
+
+  const filteredChats = chats.filter((c) => {
+    if (filter === 'all') return true;
+    return c.type === filter;
+  });
+
   return (
     <div className="flex h-screen bg-gray-100 dark:bg-gray-950">
       {showSidebar && user && (
@@ -179,6 +203,22 @@ export default function Messenger() {
 
         {user && <StoriesBar currentUserId={user.id} />}
 
+        <div className="flex gap-2 px-3 py-2 overflow-x-auto">
+          {filters.map((f) => (
+            <button
+              key={f.id}
+              onClick={() => setFilter(f.id)}
+              className={`px-3 py-1 rounded-full text-sm font-medium shrink-0 transition ${
+                filter === f.id
+                  ? 'bg-telegram-blue text-white'
+                  : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
+              }`}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+
         <div className="p-3">
           <button
             onClick={() => setShowNewChat(true)}
@@ -192,13 +232,14 @@ export default function Messenger() {
         </div>
 
         <ChatList
-          chats={chats}
+          chats={filteredChats}
           activeChatId={activeChat?.id}
-          onSelect={setActiveChat}
+          onSelect={openChat}
           getDisplayName={getChatDisplayName}
           getAvatar={getChatAvatar}
           getIcon={getChatIcon}
           currentUserId={user?.id || 0}
+          unread={unread}
         />
       </div>
 
@@ -228,6 +269,61 @@ export default function Messenger() {
           </div>
         )}
       </div>
+
+      {activeChat && (
+        <div className="hidden xl:flex w-80 bg-white dark:bg-gray-900 border-l border-gray-200 dark:border-gray-800 flex-col">
+          <div className="p-4 border-b border-gray-200 dark:border-gray-800 flex flex-col items-center text-center">
+            <div className="w-20 h-20 rounded-full bg-telegram-blue flex items-center justify-center text-white font-bold text-3xl mb-3 overflow-hidden">
+              {(() => {
+                const icon = getChatIcon(activeChat);
+                const avatar = getChatAvatar(activeChat);
+                if (icon) return <span className="text-4xl">{icon}</span>;
+                if (avatar) return <img src={avatar} alt="" className="w-full h-full object-cover" />;
+                return getChatDisplayName(activeChat)[0]?.toUpperCase();
+              })()}
+            </div>
+            <div className="font-bold text-gray-900 dark:text-white">{getChatDisplayName(activeChat)}</div>
+            <div className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
+              {activeChat.type === 'saved'
+                ? 'Избранное'
+                : activeChat.type === 'private'
+                  ? 'Личный чат'
+                  : activeChat.type === 'group'
+                    ? 'Группа'
+                    : 'Канал'}
+            </div>
+            <div className="flex gap-4 mt-3 text-sm text-gray-500 dark:text-gray-400">
+              <span>{activeChat.memberCount || 1} участников</span>
+              <span>{messages.length} сообщений</span>
+            </div>
+          </div>
+          <div className="flex-1 overflow-y-auto p-3">
+            <div className="text-xs font-medium text-gray-400 dark:text-gray-500 uppercase mb-2 px-1">
+              Участники
+            </div>
+            <div className="space-y-1">
+              {activeChat.members?.map((m) => (
+                <div key={m.id} className="flex items-center gap-2 px-1 py-1.5 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800">
+                  <div className="w-8 h-8 rounded-full bg-telegram-blue flex items-center justify-center text-white text-xs font-bold shrink-0 overflow-hidden">
+                    {m.avatar ? (
+                      <img src={m.avatar} alt="" className="w-full h-full object-cover" />
+                    ) : (
+                      m.displayName[0]?.toUpperCase()
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-sm text-gray-900 dark:text-white truncate flex items-center gap-1">
+                      {m.displayName}
+                      {m.isPremium && <span className="text-yellow-500 text-xs">★</span>}
+                    </div>
+                    <div className="text-xs text-gray-400 truncate">@{m.username}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {showNewChat && (
         <NewChatModal

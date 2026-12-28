@@ -8,6 +8,7 @@ interface Props {
   getAvatar: (chat: Chat) => string | undefined;
   getIcon: (chat: Chat) => string | null;
   currentUserId: number;
+  unread?: Record<number, number>;
 }
 
 export default function ChatList({
@@ -18,6 +19,7 @@ export default function ChatList({
   getAvatar,
   getIcon,
   currentUserId,
+  unread = {},
 }: Props) {
   const getLastMessagePreview = (chat: Chat) => {
     if (!chat.lastMessage) return 'Нет сообщений';
@@ -82,11 +84,18 @@ export default function ChatList({
                   <p className="text-sm text-gray-500 dark:text-gray-400 truncate">
                     {getLastMessagePreview(chat)}
                   </p>
-                  {chat.type !== 'private' && chat.type !== 'saved' && (
-                    <span className="text-xs text-gray-400 dark:text-gray-500 shrink-0 ml-2">
-                      {chat.memberCount}
-                    </span>
-                  )}
+                  <div className="flex items-center gap-2 shrink-0 ml-2">
+                    {chat.type !== 'private' && chat.type !== 'saved' && (
+                      <span className="text-xs text-gray-400 dark:text-gray-500">
+                        {chat.memberCount}
+                      </span>
+                    )}
+                    {(unread[chat.id] || 0) > 0 && (
+                      <span className="bg-telegram-blue text-white text-xs font-bold rounded-full min-w-5 h-5 flex items-center justify-center px-1.5">
+                        {unread[chat.id]}
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
             </button>

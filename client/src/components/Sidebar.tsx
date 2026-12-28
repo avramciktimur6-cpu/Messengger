@@ -15,55 +15,47 @@ export default function Sidebar({ user, onLogout, onClose }: Props) {
   const navigate = useNavigate();
   const [showPremium, setShowPremium] = useState(false);
 
+  const go = (path: string) => {
+    navigate(path);
+    onClose();
+  };
+
   const menuItems = [
     {
-      label: 'Профиль',
+      label: 'Мой профиль',
       icon: 'M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z',
-      action: () => {
-        navigate('/profile');
-        onClose();
-      },
+      action: () => go('/profile'),
     },
     {
       label: 'Избранное',
       icon: 'M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z',
-      action: () => {
-        navigate('/?saved=1');
-        onClose();
-      },
+      action: () => go('/?saved=1'),
     },
     {
-      label: 'Звёзды',
-      icon: 'M11.049 2.927c.3-.924 1.5-.924 1.802 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.924-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.194-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z',
-      action: () => {
-        navigate('/stars');
-        onClose();
-      },
-    },
-    {
-      label: 'NFT-Подарки',
-      icon: 'M12 8v13m0-13V6a2 2 0 112 2h-2zm0 0V5.5A2.5 2.5 0 109.5 8H12zm-7 4h14M5 12a2 2 0 110-4h14a2 2 0 110 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7',
-      action: () => {
-        navigate('/gifts');
-        onClose();
-      },
-    },
-    {
-      label: 'Telegram Premium',
-      icon: 'M11.049 2.927c.3-.924 1.5-.924 1.802 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.924-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.194-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z',
-      action: () => {
-        setShowPremium(true);
-        onClose();
-      },
-      highlight: true,
+      label: 'Контакты',
+      icon: 'M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z',
+      action: () => go('/contacts'),
     },
     {
       label: 'Настройки',
       icon: 'M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z M15 12a3 3 0 11-6 0 3 3 0 016 0z',
-      action: () => {
-        navigate('/settings');
-        onClose();
-      },
+      action: () => go('/settings'),
+    },
+    {
+      label: 'Звёзды',
+      icon: 'M11.049 2.927c.3-.924 1.5-.924 1.802 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.924-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.194-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z',
+      action: () => go('/stars'),
+    },
+    {
+      label: 'NFT-Подарки',
+      icon: 'M12 8v13m0-13V6a2 2 0 112 2h-2zm0 0V5.5A2.5 2.5 0 109.5 8H12zm-7 4h14M5 12a2 2 0 110-4h14a2 2 0 110 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7',
+      action: () => go('/gifts'),
+    },
+    {
+      label: 'Messenger Premium',
+      icon: 'M11.049 2.927c.3-.924 1.5-.924 1.802 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.924-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.194-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z',
+      action: () => setShowPremium(true),
+      highlight: true,
     },
   ];
 
@@ -73,26 +65,21 @@ export default function Sidebar({ user, onLogout, onClose }: Props) {
       <div className="fixed left-0 top-0 bottom-0 w-72 bg-white dark:bg-gray-900 z-50 shadow-2xl flex flex-col">
         <div className="p-4 bg-telegram-blue text-white">
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-full bg-white/20 flex items-center justify-center font-bold text-xl">
+            <div className="w-12 h-12 rounded-full bg-white/20 flex items-center justify-center font-bold text-xl overflow-hidden">
               {user.avatar ? (
-                <img src={user.avatar} alt="" className="w-full h-full rounded-full object-cover" />
+                <img src={user.avatar} alt="" className="w-full h-full object-cover" />
               ) : (
                 user.displayName[0]?.toUpperCase()
               )}
             </div>
-            <div>
-              <div className="font-medium flex items-center gap-1">
+            <div className="min-w-0">
+              <div className="font-medium flex items-center gap-1 truncate">
                 {user.displayName}
-                {user.isPremium && (
-                  <span className="text-yellow-300">★</span>
-                )}
+                {user.isPremium && <span className="text-yellow-300">★</span>}
               </div>
-              <div className="text-sm text-white/70">@${user.username}</div>
+              <div className="text-sm text-white/70 truncate">@{user.username}</div>
               <button
-                onClick={() => {
-                  navigate('/stars');
-                  onClose();
-                }}
+                onClick={() => go('/stars')}
                 className="text-sm text-yellow-300 hover:text-yellow-200 flex items-center gap-1 mt-1"
               >
                 ⭐ {(user.starsBalance ?? 0).toLocaleString('ru-RU')}
@@ -133,6 +120,9 @@ export default function Sidebar({ user, onLogout, onClose }: Props) {
             <span className="font-medium">
               {theme === 'light' ? 'Тёмная тема' : 'Светлая тема'}
             </span>
+            <div className={`ml-auto w-10 h-5 rounded-full transition ${theme === 'dark' ? 'bg-telegram-blue' : 'bg-gray-300'}`}>
+              <div className={`w-4 h-4 bg-white rounded-full shadow transition-transform mt-0.5 ${theme === 'dark' ? 'translate-x-5' : 'translate-x-0.5'}`} />
+            </div>
           </button>
 
           <button

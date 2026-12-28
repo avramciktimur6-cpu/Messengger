@@ -9,6 +9,7 @@ import {
   toPublicUser,
   getLastMessage,
   getUserById,
+  findOrCreatePrivateChat,
 } from '../db';
 
 const router = Router();
@@ -84,6 +85,24 @@ router.post('/', auth, (req: Request, res: Response) => {
     createdAt: chat.created_at,
     memberCount: members.length,
     members: members.map(toPublicUser),
+  });
+});
+
+router.post('/private', auth, (req: Request, res: Response) => {
+  const userId = (req as any).userId;
+  const otherId = Number(req.body.userId);
+  if (!otherId) return res.status(400).json({ error: 'userId is required' });
+  const target = getUserById(otherId);
+  if (!target) return res.status(404).json({ error: 'User not found' });
+  const chat = findOrCreatePrivateChat(userId, otherId);
+  const members = getChatMembers(chat.id);
+  res.json({
+    id: chat.id,
+    type: chat.type,
+    createdBy: chat.created_by,
+    createdAt: chat.created_at,
+    members: members.map(toPublicUser),
+    memberCount: members.length,
   });
 });
 
