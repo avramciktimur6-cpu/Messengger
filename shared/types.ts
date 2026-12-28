@@ -37,7 +37,7 @@ export interface Message {
   senderId: number;
   sender?: User;
   content: string;
-  type: 'text' | 'voice' | 'sticker';
+  type: 'text' | 'voice' | 'sticker' | 'gift';
   duration?: number | null;
   reactions?: Reaction[];
   createdAt: string;
@@ -108,5 +108,6 @@ export interface Gift {
   giftId: string;
   giftName: string;
   giftImage: string;
+  quantity?: number;
   createdAt: string;
 }

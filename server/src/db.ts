@@ -66,7 +66,7 @@ export interface DbMessage {
   chat_id: number;
   sender_id: number;
   content: string;
-  type: 'text' | 'voice' | 'sticker';
+  type: 'text' | 'voice' | 'sticker' | 'gift';
   duration: number | null;
   created_at: string;
 }
@@ -94,6 +94,7 @@ export interface DbGift {
   giftId: string;
   giftName: string;
   giftImage: string;
+  quantity: number;
   createdAt: string;
 }
 
@@ -123,6 +124,9 @@ function loadDb(): Database {
       for (const m of data.messages || []) {
         if (m.type === undefined) m.type = 'text';
         if (m.duration === undefined) m.duration = null;
+      }
+      for (const g of data.gifts || []) {
+        if (g.quantity === undefined) g.quantity = 1;
       }
       return data;
     } catch {
@@ -324,7 +328,7 @@ export const createMessage = (
   chatId: number,
   senderId: number,
   content: string,
-  type: 'text' | 'voice' | 'sticker' = 'text',
+  type: 'text' | 'voice' | 'sticker' | 'gift' = 'text',
   duration: number | null = null
 ): DbMessage => {
   const message: DbMessage = {
@@ -427,43 +431,90 @@ export const purchasePremium = (userId: number, cost: number): { user: DbUser; t
   return { user, transaction: tx };
 };
 
-export const purchaseGift = (
+export interface GiftCatalogItem {
+  id: string;
+  name: string;
+  image: string;
+  price: number;
+  rarity: 'common' | 'rare' | 'epic' | 'legendary';
+}
+
+export const GIFT_CATALOG: GiftCatalogItem[] = [
+  { id: '1', name: 'Шоколадный торт', image: '🍰', price: 15, rarity: 'common' },
+  { id: '2', name: 'Торт со свечами', image: '🎂', price: 75, rarity: 'common' },
+  { id: '3', name: 'Цветок удачи', image: '🌸', price: 50, rarity: 'common' },
+  { id: '4', name: 'Плюшевый мишка', image: '🧸', price: 100, rarity: 'common' },
+  { id: '5', name: 'Котик-снайпер', image: '😼', price: 150, rarity: 'rare' },
+  { id: '6', name: 'Полярный мишка', image: '🐻‍❄️', price: 300, rarity: 'rare' },
+  { id: '7', name: 'Космическая ракета', image: '🚀', price: 500, rarity: 'epic' },
+  { id: '8', name: 'Золотое сердце', image: '💛', price: 1500, rarity: 'epic' },
+  { id: '9', name: 'Радужный единорог', image: '🌈', price: 2000, rarity: 'epic' },
+  { id: '10', name: 'Дракон огненный', image: '🐉', price: 5000, rarity: 'legendary' },
+  { id: '11', name: 'Крылья феникса', image: '🐦‍🔥', price: 10000, rarity: 'legendary' },
+  { id: '12', name: 'Бриллиантовый замок', image: '💎', price: 25000, rarity: 'legendary' },
+];
+
+export const sendGifts = (
   fromUserId: number,
   toUserId: number,
-  giftId: string,
-  giftName: string,
-  giftImage: string,
-  cost: number
-): { fromUser: DbUser; toUser: DbUser; transaction: DbTransaction } => {
+  items: { giftId: string; quantity: number }[]
+): { fromUser: DbUser; toUser: DbUser; chat: DbChat; messages: DbMessage[]; total: number } => {
   const fromUser = db.users.find((u) => u.id === fromUserId);
   const toUser = db.users.find((u) => u.id === toUserId);
   if (!fromUser || !toUser) throw new Error('User not found');
-  if (fromUser.stars_balance < cost) throw new Error('Недостаточно звёзд');
+  if (fromUser.id === toUser.id) throw new Error('Нельзя подарить самому себе');
+  if (!Array.isArray(items) || items.length === 0) throw new Error('No gifts selected');
 
-  fromUser.stars_balance -= cost;
-  toUser.stars_balance += Math.floor(cost * 0.5);
-
-  db.gifts.push({
-    id: db.nextGiftId++,
-    fromUserId,
-    toUserId,
-    giftId,
-    giftName,
-    giftImage,
-    createdAt: new Date().toISOString(),
+  const processed = items.map((item) => {
+    const gift = GIFT_CATALOG.find((g) => g.id === item.giftId);
+    if (!gift) throw new Error(`Unknown gift: ${item.giftId}`);
+    const qty = Math.max(1, Math.min(99, Math.floor(Number(item.quantity) || 1)));
+    return { gift, qty, subtotal: gift.price * qty };
   });
 
-  const tx = addTransaction(
-    fromUserId,
-    'gift',
-    -cost,
-    `NFT-подарок «${giftName}» для ${toUser.display_name}`,
-    toUserId
-  );
-  addTransaction(toUserId, 'receive', Math.floor(cost * 0.5), `NFT-подарок от ${fromUser.display_name}`, fromUserId);
+  const total = processed.reduce((s, p) => s + p.subtotal, 0);
+  if (fromUser.stars_balance < total) throw new Error('Недостаточно звёзд');
 
+  fromUser.stars_balance -= total;
+  const recipientGain = processed.reduce((s, p) => s + Math.floor(p.subtotal * 0.5), 0);
+  toUser.stars_balance += recipientGain;
+
+  const chat = findOrCreatePrivateChat(fromUser.id, toUser.id);
+  const messages: DbMessage[] = [];
+  for (const { gift, qty, subtotal } of processed) {
+    db.gifts.push({
+      id: db.nextGiftId++,
+      fromUserId,
+      toUserId,
+      giftId: gift.id,
+      giftName: gift.name,
+      giftImage: gift.image,
+      quantity: qty,
+      createdAt: new Date().toISOString(),
+    });
+    const msg = createMessage(
+      chat.id,
+      fromUser.id,
+      JSON.stringify({
+        giftId: gift.id,
+        giftName: gift.name,
+        giftImage: gift.image,
+        cost: subtotal,
+        quantity: qty,
+        rarity: gift.rarity,
+      }),
+      'gift'
+    );
+    messages.push(msg);
+  }
+
+  const names = processed
+    .map((p) => `${p.gift.name}${p.qty > 1 ? ` x${p.qty}` : ''}`)
+    .join(', ');
+  addTransaction(fromUserId, 'gift', -total, `Подарки для ${toUser.display_name}: ${names}`, toUser.id);
+  addTransaction(toUserId, 'receive', recipientGain, `Подарки от ${fromUser.display_name}`, fromUserId);
   save();
-  return { fromUser, toUser, transaction: tx };
+  return { fromUser, toUser, chat, messages, total };
 };
 
 export const getUserGifts = (userId: number): DbGift[] =>

@@ -29,7 +29,7 @@ const auth = (req: Request, res: Response, next: Function) => {
   }
 };
 
-const serializeMessage = (msg: any) => {
+export const serializeMessage = (msg: any) => {
   const sender = getUserById(msg.sender_id);
   return {
     id: msg.id,
@@ -81,7 +81,7 @@ router.post('/:chatId/messages', auth, (req: Request, res: Response) => {
     }
   }
 
-  const msgType = ['text', 'voice', 'sticker'].includes(type) ? type : 'text';
+  const msgType = ['text', 'voice', 'sticker', 'gift'].includes(type) ? type : 'text';
   const message = createMessage(chatId, userId, content || '', msgType, duration ?? null);
 
   const result = serializeMessage(message);

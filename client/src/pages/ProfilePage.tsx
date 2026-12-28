@@ -264,6 +264,7 @@ export default function ProfilePage() {
                     <div className="text-5xl mb-2">{gift.giftImage}</div>
                     <div className="font-medium text-xs text-gray-900 dark:text-white truncate">
                       {gift.giftName}
+                      {gift.quantity && gift.quantity > 1 ? ` x${gift.quantity}` : ''}
                     </div>
                     <div className="text-xs text-gray-500 dark:text-gray-400 truncate">
                       от {gift.fromUser?.displayName || '—'}

@@ -123,6 +123,7 @@ router.get('/:id/gifts', auth, (req: Request, res: Response) => {
       giftId: g.giftId,
       giftName: g.giftName,
       giftImage: g.giftImage,
+      quantity: g.quantity,
       createdAt: g.createdAt,
     };
   });

@@ -2,6 +2,7 @@ import { useState, useRef, useEffect, FormEvent } from 'react';
 import { Chat, Message, User } from '@messenger/shared';
 import { api } from '../services/api';
 import { getSocket } from '../services/socket';
+import GiftCard from './GiftCard';
 
 interface Props {
   chat: Chat;
@@ -226,6 +227,13 @@ export default function ChatWindow({
           messages.map((msg) => {
             const isOwn = msg.senderId === currentUser.id;
             const summary = reactionSummary(msg);
+            if (msg.type === 'gift') {
+              return (
+                <div key={msg.id} className={`flex ${isOwn ? 'justify-end' : 'justify-start'}`}>
+                  <GiftCard msg={msg} isOwn={isOwn} />
+                </div>
+              );
+            }
             return (
               <div key={msg.id} className={`flex ${isOwn ? 'justify-end' : 'justify-start'}`}>
                 <div className={`relative max-w-[70%] ${isOwn ? 'items-end' : 'items-start'}`}>

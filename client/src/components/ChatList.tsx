@@ -28,6 +28,14 @@ export default function ChatList({
     const prefix = senderName ? senderName + ': ' : '';
     const msg = chat.lastMessage as any;
     if (msg.type === 'voice') return `${prefix}🎤 Голосовое сообщение`;
+    if (msg.type === 'gift') {
+      try {
+        const data = JSON.parse(msg.content);
+        return `${prefix}🎁 ${data.giftName}${data.quantity > 1 ? ` x${data.quantity}` : ''}`;
+      } catch {
+        return `${prefix}🎁 Подарок`;
+      }
+    }
     return `${prefix}${msg.content}`;
   };
 

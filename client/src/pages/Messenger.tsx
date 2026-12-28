@@ -56,6 +56,10 @@ export default function Messenger() {
       );
     });
 
+    socket.on('chat:updated', () => {
+      loadChats();
+    });
+
     socket.on('call:incoming', ({ chatId }: { fromUserId: number; chatId: number }) => {
       const chat = chats.find((c) => c.id === chatId);
       if (chat && !callChat) {
@@ -66,6 +70,7 @@ export default function Messenger() {
     return () => {
       socket.off('message:new');
       socket.off('chat:members');
+      socket.off('chat:updated');
       socket.off('call:incoming');
     };
   }, [activeChat?.id, chats, callChat]);
