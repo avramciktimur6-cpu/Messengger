@@ -9,6 +9,8 @@ const starPackages = [
   { amount: 500, price: 399, label: 'Средний' },
   { amount: 1200, price: 899, label: 'Большой' },
   { amount: 3000, price: 1999, label: 'Огромный' },
+  { amount: 10000, price: 4999, label: 'Колоссальный' },
+  { amount: 150000, price: 49999, label: 'Легендарный' },
 ];
 
 export default function StarsPage() {

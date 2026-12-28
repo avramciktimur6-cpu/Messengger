@@ -44,8 +44,8 @@ router.get('/gifts', auth, (req: Request, res: Response) => {
 
 router.post('/buy', auth, (req: Request, res: Response) => {
   const { amount } = req.body;
-  if (!amount || amount <= 0 || amount > 10000) {
-    return res.status(400).json({ error: 'Invalid amount (1-10000)' });
+  if (!amount || amount <= 0 || amount > 1000000) {
+    return res.status(400).json({ error: 'Invalid amount (1-1000000)' });
   }
   try {
     const { user, transaction } = buyStars((req as any).userId, amount);
