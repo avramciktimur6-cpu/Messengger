@@ -8,6 +8,7 @@ import {
   purchasePremium,
   sendGifts,
   sellGift,
+  upgradeGift,
   GIFT_CATALOG,
   getUserTransactions,
 } from '../db';
@@ -122,6 +123,18 @@ router.post('/sell-gift', auth, (req: Request, res: Response) => {
   try {
     const { user, transaction, soldName, soldPrice } = sellGift(userId, giftRecordId);
     res.json({ user: toPublicUser(user), transaction, soldName, soldPrice });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Error' });
+  }
+});
+
+router.post('/upgrade-gift', auth, (req: Request, res: Response) => {
+  const userId = (req as any).userId;
+  const giftRecordId = Number(req.body.giftId);
+  if (!giftRecordId) return res.status(400).json({ error: 'giftId is required' });
+  try {
+    const { gift, success, newPrice, chance, giftName } = upgradeGift(userId, giftRecordId);
+    res.json({ success, newPrice, chance, giftName, giftId: gift.id, upgraded: gift.upgraded });
   } catch (err) {
     res.status(400).json({ error: err instanceof Error ? err.message : 'Error' });
   }

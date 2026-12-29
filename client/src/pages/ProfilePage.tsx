@@ -83,6 +83,23 @@ export default function ProfilePage() {
     }
   };
 
+  const upgradeGift = async (gift: Gift) => {
+    if (!window.confirm(`Улучшить «${gift.giftName}»? Шанс успеха 50%. Цена может вырасти от 50 до 9000 ⭐.`)) return;
+    setError('');
+    try {
+      const data = await api.post('/stars/upgrade-gift', { giftId: gift.id });
+      const giftsData = await api.get(`/users/${user.id}/gifts`);
+      setGifts(giftsData);
+      if (data.success) {
+        setGiftMessage(`Успех! «${data.giftName}» улучшен: новая цена ${data.newPrice.toLocaleString('ru-RU')} ⭐`);
+      } else {
+        setGiftMessage(`Не повезло! «${data.giftName}» не улучшился. Попробуйте ещё раз.`);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Ошибка улучшения');
+    }
+  };
+
   const formatBirthDate = (dateStr: string) => {
     const d = new Date(dateStr);
     return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -284,6 +301,18 @@ export default function ProfilePage() {
                     <div className="text-xs text-gray-400 dark:text-gray-500 mb-2">
                       {formatDateTime(gift.createdAt)}
                     </div>
+                    {gift.upgraded ? (
+                      <div className="text-xs text-green-500 font-bold mb-1">✓ Улучшен</div>
+                    ) : (
+                      (gift.unitPrice ?? 0) >= 150 && (
+                        <button
+                          onClick={() => upgradeGift(gift)}
+                          className="w-full py-1.5 bg-purple-500 hover:bg-purple-600 text-white text-xs font-bold rounded-lg transition mb-1"
+                        >
+                          Улучшить (50%)
+                        </button>
+                      )
+                    )}
                     <button
                       onClick={() => sellGift(gift)}
                       className="w-full py-1.5 bg-amber-400 hover:bg-amber-500 text-white text-xs font-bold rounded-lg transition"

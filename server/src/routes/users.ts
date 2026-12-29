@@ -139,6 +139,7 @@ router.get('/:id/gifts', auth, (req: Request, res: Response) => {
       quantity: g.quantity,
       unitPrice: basePrice,
       sellPrice: Math.max(0, basePrice - 5),
+      upgraded: g.upgraded,
       createdAt: g.createdAt,
     };
   });

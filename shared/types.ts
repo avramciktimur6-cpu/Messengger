@@ -112,5 +112,6 @@ export interface Gift {
   quantity?: number;
   unitPrice?: number;
   sellPrice?: number;
+  upgraded?: boolean;
   createdAt: string;
 }

@@ -97,6 +97,7 @@ export interface DbGift {
   giftImage: string;
   quantity: number;
   unitPrice: number;
+  upgraded: boolean;
   createdAt: string;
 }
 
@@ -131,6 +132,7 @@ function loadDb(): Database {
       for (const g of data.gifts || []) {
         if (g.quantity === undefined) g.quantity = 1;
         if (g.unitPrice === undefined) g.unitPrice = 0;
+        if (g.upgraded === undefined) g.upgraded = false;
       }
       return data;
     } catch {
@@ -505,6 +507,7 @@ export const sendGifts = (
       giftImage: gift.image,
       quantity: qty,
       unitPrice: gift.price,
+      upgraded: false,
       createdAt: new Date().toISOString(),
     });
     const msg = createMessage(
@@ -552,6 +555,32 @@ export const sellGift = (
   const tx = addTransaction(userId, 'sale', sellPrice, `Продажа подарка «${gift.giftName}»`);
   save();
   return { user, transaction: tx, soldName: gift.giftName, soldPrice: sellPrice };
+};
+
+export const UPGRADE_CHANCE = 50;
+
+export const upgradeGift = (
+  userId: number,
+  giftRecordId: number
+): { gift: DbGift; success: boolean; newPrice: number; chance: number; giftName: string } => {
+  const user = db.users.find((u) => u.id === userId);
+  if (!user) throw new Error('User not found');
+  const gift = db.gifts.find((g) => g.id === giftRecordId && g.toUserId === userId);
+  if (!gift) throw new Error('Подарок не найден');
+  if (gift.upgraded) throw new Error('Этот подарок уже улучшен');
+  const catalogItem = GIFT_CATALOG.find((g) => g.id === gift.giftId);
+  const basePrice = gift.unitPrice || catalogItem?.price || 0;
+  if (basePrice < 150) throw new Error('Улучшать можно только подарки от 150 звёзд');
+
+  const success = Math.random() * 100 < UPGRADE_CHANCE;
+  if (success) {
+    const increase = 50 + Math.floor(Math.random() * (9000 - 50 + 1));
+    gift.unitPrice = basePrice + increase;
+    gift.upgraded = true;
+    save();
+    return { gift, success: true, newPrice: gift.unitPrice, chance: UPGRADE_CHANCE, giftName: gift.giftName };
+  }
+  return { gift, success: false, newPrice: basePrice, chance: UPGRADE_CHANCE, giftName: gift.giftName };
 };
 
 export const getUserGifts = (userId: number): DbGift[] =>
@@ -691,7 +720,8 @@ export const handleBotCommand = (bot: DbUser, userId: number, chatId: number, te
   switch (cmd) {
     case '/start':
       reply =
-        'Привет! Я бот Messenger.\nКоманды:\n/stars — ваш баланс звёзд\n/free — получить звёзды (демо)\n/premium — Premium на 30 дней (демо)';
+        'Привет! Я бот Messenger.\nКоманды:\n/stars — ваш баланс звёзд\n/free [1-1000] — получить звёзды (демо), например /free 500\n/premium — Premium на 30 дней (демо)';
+      break;
       break;
     case '/stars':
       reply = user ? `Ваш баланс: ${user.stars_balance} ⭐` : 'Пользователь не найден';
@@ -701,10 +731,16 @@ export const handleBotCommand = (bot: DbUser, userId: number, chatId: number, te
         reply = 'Пользователь не найден';
         break;
       }
-      user.stars_balance += 100;
-      addTransaction(userId, 'purchase', 100, 'Бот: демо-звёзды');
+      const parts = text.trim().split(/\s+/);
+      const amount = parts[1] ? Math.floor(Number(parts[1])) : 100;
+      if (!amount || amount < 1 || amount > 1000) {
+        reply = 'Укажите сумму от 1 до 1000 звёзд, например: /free 500';
+        break;
+      }
+      user.stars_balance += amount;
+      addTransaction(userId, 'purchase', amount, `Бот: демо-звёзды +${amount}`);
       save();
-      reply = 'Вам начислено 100 ⭐ (демо-режим)!';
+      reply = `Вам начислено ${amount} ⭐ (демо-режим)!`;
       break;
     }
     case '/premium': {
